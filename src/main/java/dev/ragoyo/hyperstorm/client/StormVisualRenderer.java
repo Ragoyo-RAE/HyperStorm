@@ -2,9 +2,11 @@ package dev.ragoyo.hyperstorm.client;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 /**
@@ -17,6 +19,7 @@ import net.minecraft.util.math.Vec3d;
 public final class StormVisualRenderer {
     private static final int SLICES = 48;
     private static final int CLOUD_RINGS = 3;
+    private static final Identifier CLOUD_TEXTURE = Identifier.of("hyperstorm", "textures/environment/supercell_cloud.png");
 
     private StormVisualRenderer() {}
 
@@ -36,9 +39,11 @@ public final class StormVisualRenderer {
 
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
-        VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugQuads());
-        drawSupercell(buffer, matrices, cx, groundY + 58.0, cz, context.world().getTime());
-        drawFunnel(buffer, matrices, cx, groundY, cz, context.world().getTime());
+        long time = context.world().getTime();
+        VertexConsumer cloudBuffer = consumers.getBuffer(RenderLayer.getEntityTranslucent(CLOUD_TEXTURE));
+        drawSupercell(cloudBuffer, matrices, cx, groundY + 58.0, cz, time);
+        VertexConsumer funnelBuffer = consumers.getBuffer(RenderLayer.getDebugQuads());
+        drawFunnel(funnelBuffer, matrices, cx, groundY, cz, time);
         matrices.pop();
     }
 
@@ -60,7 +65,7 @@ public final class StormVisualRenderer {
                 double z1 = z + Math.sin(a1) * radius * 0.72 * wobble1;
                 int shade = 104 + ring * 9 + (int)(10 * Math.sin(i * 0.8));
                 int alpha = 218;
-                quad(out, matrices, x0, y - height, z0, x1, y - height, z1,
+                texturedQuad(out, matrices, x0, y - height, z0, x1, y - height, z1,
                     x1, y + height, z1, x0, y + height, z0,
                     shade, shade + 3, shade + 8, alpha);
             }
@@ -77,7 +82,7 @@ public final class StormVisualRenderer {
             double a1 = Math.PI * 2.0 * (i + 1) / SLICES + time * 0.006;
             double r0 = 12.0 + 2.2 * Math.sin(i * 1.7);
             double r1 = 12.0 + 2.2 * Math.sin((i + 1) * 1.7);
-            quad(out, matrices,
+            texturedQuad(out, matrices,
                 x + Math.cos(a0) * r0, y - 5.0, z + Math.sin(a0) * r0 * 0.72,
                 x + Math.cos(a1) * r1, y - 5.0, z + Math.sin(a1) * r1 * 0.72,
                 x + Math.cos(a1) * r1 * 0.82, y + 2.0, z + Math.sin(a1) * r1 * 0.59,
@@ -118,7 +123,7 @@ public final class StormVisualRenderer {
                 double light = 0.52 + diffuse * 0.48;
                 int shade = clampColor((int)(82 + 58 * light + 17 * n11));
                 int alpha = 218;
-                quad(out, matrices,
+                texturedQuad(out, matrices,
                     v00[0], v00[1], v00[2], v01[0], v01[1], v01[2],
                     v11[0], v11[1], v11[2], v10[0], v10[1], v10[2],
                     shade, shade + 3, shade + 8, alpha);
@@ -215,6 +220,29 @@ public final class StormVisualRenderer {
         vertex(out, entry, bx, by, bz, red, green, blue, alpha);
         vertex(out, entry, cx, cy, cz, red, green, blue, alpha);
         vertex(out, entry, dx, dy, dz, red, green, blue, alpha);
+    }
+
+
+    private static void texturedQuad(VertexConsumer out, MatrixStack matrices,
+                                      double ax, double ay, double az, double bx, double by, double bz,
+                                      double cx, double cy, double cz, double dx, double dy, double dz,
+                                      int red, int green, int blue, int alpha) {
+        MatrixStack.Entry entry = matrices.peek();
+        texturedVertex(out, entry, ax, ay, az, 0.0f, 1.0f, red, green, blue, alpha);
+        texturedVertex(out, entry, bx, by, bz, 1.0f, 1.0f, red, green, blue, alpha);
+        texturedVertex(out, entry, cx, cy, cz, 1.0f, 0.0f, red, green, blue, alpha);
+        texturedVertex(out, entry, dx, dy, dz, 0.0f, 0.0f, red, green, blue, alpha);
+    }
+
+    private static void texturedVertex(VertexConsumer out, MatrixStack.Entry entry,
+                                       double x, double y, double z, float u, float v,
+                                       int red, int green, int blue, int alpha) {
+        out.vertex(entry, (float)x, (float)y, (float)z)
+            .color(red, green, blue, alpha)
+            .texture(u, v)
+            .overlay(OverlayTexture.DEFAULT_UV)
+            .light(0x00F000F0)
+            .normal(entry, 0.0f, 1.0f, 0.0f);
     }
 
     private static void vertex(VertexConsumer out, MatrixStack.Entry entry,
