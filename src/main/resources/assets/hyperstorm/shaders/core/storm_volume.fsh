@@ -46,68 +46,51 @@ float fbm(vec3 p) {
     return sum;
 }
 
-float sdEllipsoid(vec3 p, vec3 radius) {
-    float k0 = length(p / radius);
-    float k1 = length(p / (radius * radius));
-    return k0 * (k0 - 1.0) / max(k1, 0.0001);
-}
-
-float cloudBaseShape(vec3 p) {
-    // Main cumulonimbus body: broad anvil spreading downwind from a powerful updraft.
-    float anvil = -sdEllipsoid(p - vec3(0.02, 0.22, 0.02), vec3(1.00, 0.42, 0.78));
-
-    // Tall, buoyant updraft column and its overshooting top.
-    float updraft = -sdEllipsoid(p - vec3(-0.10, 0.02, 0.00), vec3(0.43, 0.96, 0.43));
-    float overshoot = -sdEllipsoid(p - vec3(-0.13, 0.67, 0.00), vec3(0.30, 0.34, 0.31));
-
-    // Convective turrets growing around the updraft.
-    float turretA = -sdEllipsoid(p - vec3(-0.47, 0.27, 0.13), vec3(0.40, 0.47, 0.39));
-    float turretB = -sdEllipsoid(p - vec3(0.39, 0.31, -0.18), vec3(0.43, 0.49, 0.41));
-    float turretC = -sdEllipsoid(p - vec3(0.04, 0.43, 0.43), vec3(0.37, 0.38, 0.33));
-
-    // Long, low shelf cloud on the storm's leading edge, with a curled roll-cloud lip.
-    float shelfBody = -sdEllipsoid(p - vec3(0.04, -0.48, 0.02), vec3(1.02, 0.25, 0.70));
-    float shelfRoll = -sdEllipsoid(p - vec3(0.06, -0.34, 0.47), vec3(0.91, 0.17, 0.24));
-
-    // Lower turbulent wall-cloud lowering beneath the rotating updraft.
-    float wallCloud = -sdEllipsoid(p - vec3(-0.12, -0.47, -0.04), vec3(0.43, 0.25, 0.43));
-
-    float upperBody = max(max(anvil, updraft), max(overshoot, max(turretA, max(turretB, turretC))));
-    float lowerBody = max(max(shelfBody, shelfRoll), wallCloud);
-    return max(upperBody, lowerBody);
-}
-
+// Continuous 3D noise volume: no ellipsoids, spheres, or primitive cloud lobes.
 float cloudDensity(vec3 p) {
     vec3 drift = vec3(uTime * 0.0017 * uWind, 0.0, -uTime * 0.0011 * uWind);
     vec3 q = p + drift;
-    float shape = cloudBaseShape(q);
 
-    // Separate scales give the shelf edge broad rolls and the updraft finer cauliflower texture.
-    float billows = fbm(q * 5.1 + vec3(0.0, uTime * 0.002, 0.0));
-    float medium = fbm(q * 11.0 - vec3(uTime * 0.004, 0.0, 0.0));
-    float fine = noise3(q * 29.0 + vec3(0.0, 0.0, uTime * 0.006));
-    float shelfScallop = fbm(vec3(q.x * 8.0, q.y * 13.0, q.z * 5.0)
-                             + vec3(-uTime * 0.003, 0.0, 0.0));
-    float erosion = (billows - 0.48) * 0.29
-                  + (medium - 0.48) * 0.14
-                  + (fine - 0.5) * 0.050
-                  + (shelfScallop - 0.5) * 0.075;
+    // Domain warping creates rolling, turbulent convective billows.
+    vec3 warp = vec3(
+        fbm(q * 2.7 + vec3(0.0, uTime * 0.0015, 0.0)),
+        fbm(q * 2.7 + vec3(7.1, 2.3, 4.7)),
+        fbm(q * 2.7 + vec3(3.4, 8.2, 1.6))
+    ) - 0.5;
+    vec3 v = q + warp * 0.34 * uDetail;
 
-    // Keep the low shelf and wall-cloud base intact while softly fading the anvil top.
-    float lowerFade = smoothstep(-1.08, -0.94, q.y);
-    float upperFade = 1.0 - smoothstep(0.82, 1.12, q.y);
-    float vertical = lowerFade * upperFade;
+    float broad = fbm(v * 3.8 + vec3(0.0, uTime * 0.0018, 0.0));
+    float billows = fbm(v * 7.2 - vec3(uTime * 0.0025, 0.0, 0.0));
+    float medium = fbm(v * 15.0 + vec3(0.0, 0.0, uTime * 0.004));
+    float fine = noise3(v * 31.0);
+    float cellular = noise3(v * 58.9 + warp * 2.0);
 
-    // Stronger vertical texture in the updraft; horizontal inflow texture along the shelf.
-    float updraftMask = exp(-dot(q.xz - vec2(-0.10, 0.0), q.xz - vec2(-0.10, 0.0)) * 2.8)
-                      * smoothstep(-0.45, 0.12, q.y);
-    float inflowMask = exp(-pow((q.y + 0.43) * 5.0, 2.0))
-                     * (1.0 - smoothstep(0.58, 1.0, abs(q.x)));
-    float convectiveDetail = (updraftMask * (billows - 0.5) * 0.16)
-                           + (inflowMask * (medium - 0.5) * 0.10);
+    // The envelope bounds the weather volume; the cloud itself comes entirely from noise.
+    float stormWidth = 1.0 - smoothstep(0.82, 1.20, abs(q.x));
+    float stormDepth = 1.0 - smoothstep(0.68, 1.08, abs(q.z));
+    float anvilHeight = smoothstep(-0.78, -0.40, q.y)
+                      * (1.0 - smoothstep(0.78, 1.08, q.y));
+    float envelope = stormWidth * stormDepth * anvilHeight;
 
-    float d = shape * 2.25 + (erosion + convectiveDetail) * uDetail;
-    return clamp(smoothstep(-0.12, 0.23, d) * vertical, 0.0, 1.0);
+    // Local density variations distinguish the updraft, overshooting top and shelf inflow.
+    float updraftCore = exp(-dot(q.xz - vec2(-0.10, 0.0),
+                                 q.xz - vec2(-0.10, 0.0)) * 2.1)
+                       * smoothstep(-0.45, 0.12, q.y);
+    float overshootRegion = exp(-pow((q.y - 0.68) * 3.2, 2.0))
+                          * exp(-dot(q.xz, q.xz) * 3.0);
+    float shelfRegion = exp(-pow((q.y + 0.48) * 4.0, 2.0))
+                      * (1.0 - smoothstep(0.55, 1.0, abs(q.x)))
+                      * (1.0 - smoothstep(0.55, 0.95, abs(q.z)));
+    float convectiveBoost = updraftCore * 0.16 + overshootRegion * 0.10
+                          + shelfRegion * 0.11;
+
+    float erosion = (broad - 0.48) * 0.34
+                  + (billows - 0.48) * 0.24
+                  + (medium - 0.5) * 0.12
+                  + (fine - 0.5) * 0.055
+                  + (cellular - 0.5) * 0.035;
+    float rawDensity = 0.48 + erosion + convectiveBoost;
+    return clamp(smoothstep(0.49, 0.68, rawDensity) * envelope * uDetail, 0.0, 1.0);
 }
 
 float tornadoProfile(float h) {
