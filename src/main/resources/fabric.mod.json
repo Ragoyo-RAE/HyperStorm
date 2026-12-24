@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "hyperstorm",
+  "version": "${version}",
+  "name": "HyperStorm",
+  "description": "An advanced storm and tornado simulation mod for Minecraft.",
+  "authors": ["Ragoyo-RAE"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.ragoyo.hyperstorm.HyperStorm"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.5",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
