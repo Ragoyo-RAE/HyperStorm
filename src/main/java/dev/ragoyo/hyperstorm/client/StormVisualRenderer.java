@@ -65,6 +65,12 @@ public final class StormVisualRenderer {
                     shade, shade + 3, shade + 8, alpha);
             }
         }
+        // Rounded turbulent cloud towers give the storm a real 3D silhouette
+        // instead of a single flat cylindrical shell.
+        drawCloudLobe(out, matrices, x - 9.0, y + 1.5, z - 2.0, 13.0, 8.0, 10.0, time, 0);
+        drawCloudLobe(out, matrices, x + 7.0, y + 3.0, z + 4.0, 11.0, 7.0, 9.0, time, 1);
+        drawCloudLobe(out, matrices, x + 1.0, y + 6.0, z - 8.0, 10.0, 6.0, 8.0, time, 2);
+        drawCloudLobe(out, matrices, x - 3.0, y - 1.0, z + 8.0, 9.0, 6.5, 8.0, time, 3);
         // Lower dark rotating wall-cloud skirt.
         for (int i = 0; i < SLICES; i++) {
             double a0 = Math.PI * 2.0 * i / SLICES + time * 0.006;
@@ -78,6 +84,58 @@ public final class StormVisualRenderer {
                 x + Math.cos(a0) * r0 * 0.82, y + 2.0, z + Math.sin(a0) * r0 * 0.59,
                 69, 74, 83, 230);
         }
+    }
+
+    private static void drawCloudLobe(VertexConsumer out, MatrixStack matrices,
+                                       double x, double y, double z,
+                                       double rx, double ry, double rz,
+                                       long time, int seed) {
+        final int latitudeBands = 10;
+        final int longitudeSlices = 32;
+        double drift = time * (0.0008 + seed * 0.00013);
+        for (int lat = 0; lat < latitudeBands; lat++) {
+            double p0 = -Math.PI / 2.0 + Math.PI * lat / latitudeBands;
+            double p1 = -Math.PI / 2.0 + Math.PI * (lat + 1) / latitudeBands;
+            for (int lon = 0; lon < longitudeSlices; lon++) {
+                double a0 = Math.PI * 2.0 * lon / longitudeSlices + drift;
+                double a1 = Math.PI * 2.0 * (lon + 1) / longitudeSlices + drift;
+                double n00 = cloudNoise(lat, lon, seed);
+                double n01 = cloudNoise(lat, lon + 1, seed);
+                double n10 = cloudNoise(lat + 1, lon, seed);
+                double n11 = cloudNoise(lat + 1, lon + 1, seed);
+                double[] v00 = cloudPoint(x, y, z, rx, ry, rz, p0, a0, n00);
+                double[] v01 = cloudPoint(x, y, z, rx, ry, rz, p0, a1, n01);
+                double[] v11 = cloudPoint(x, y, z, rx, ry, rz, p1, a1, n11);
+                double[] v10 = cloudPoint(x, y, z, rx, ry, rz, p1, a0, n10);
+                double light = 0.78 + 0.22 * Math.max(0.0, Math.sin(p1) * 0.7
+                    + Math.cos(a0 + 0.8) * Math.cos(p1) * 0.3);
+                int shade = (int)(112 * light + 10 * n11);
+                int alpha = 218;
+                quad(out, matrices,
+                    v00[0], v00[1], v00[2], v01[0], v01[1], v01[2],
+                    v11[0], v11[1], v11[2], v10[0], v10[1], v10[2],
+                    shade, shade + 3, shade + 8, alpha);
+            }
+        }
+    }
+
+    private static double[] cloudPoint(double x, double y, double z,
+                                       double rx, double ry, double rz,
+                                       double latitude, double longitude, double noise) {
+        double bulge = 1.0 + noise * 0.13;
+        double horizontal = Math.cos(latitude) * bulge;
+        return new double[] {
+            x + Math.cos(longitude) * rx * horizontal,
+            y + Math.sin(latitude) * ry * (1.0 + noise * 0.07),
+            z + Math.sin(longitude) * rz * horizontal
+        };
+    }
+
+    private static double cloudNoise(int latitude, int longitude, int seed) {
+        double broad = Math.sin(latitude * 1.73 + seed * 2.1)
+            * Math.cos(longitude * 0.47 + seed * 1.3);
+        double detail = Math.sin(latitude * 4.1 + longitude * 1.91 + seed * 3.7);
+        return broad * 0.65 + detail * 0.35;
     }
 
     private static void drawFunnel(VertexConsumer out, MatrixStack matrices,
