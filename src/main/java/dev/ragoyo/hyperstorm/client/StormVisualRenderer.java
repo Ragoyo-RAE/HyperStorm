@@ -2,6 +2,8 @@ package dev.ragoyo.hyperstorm.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
@@ -13,6 +15,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 /**
  * Submits proxy geometry for world-oriented volumes. The fragment shader reconstructs
@@ -39,6 +43,20 @@ public final class StormVisualRenderer {
 
         Vec3d camera = context.camera().getPos();
         float time = (float) ClientStormState.ticks();
+        Framebuffer framebuffer = MinecraftClient.getInstance().getFramebuffer();
+        int depthAttachment = framebuffer.getDepthAttachment();
+        if (depthAttachment <= 0 || framebuffer.viewportWidth <= 0 || framebuffer.viewportHeight <= 0) return;
+
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE1);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthAttachment);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+
+        Matrix4f inverseProjection = new Matrix4f(context.projectionMatrix()).invert();
+        set(shader, "uDepthTexture", 1);
+        set2(shader, "uViewportSize", framebuffer.viewportWidth, framebuffer.viewportHeight);
+        setMatrix(shader, "uInverseProjection", inverseProjection);
 
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
@@ -56,6 +74,8 @@ public final class StormVisualRenderer {
                 7, 38, 43, time, 2, 1.15f, 1.0f, .38f, .43f, .50f, .76f);
             draw(shader, matrices, camera, center.add(39, 10, -8),
                 7, 36, 39, time, 2, 1.18f, 1.0f, .37f, .42f, .49f, .76f);
+            draw(shader, matrices, camera, center.add(0, 57, 0),
+                24, 58, 24, time, 4, 1.0f, 1.0f, .66f, .79f, 1.0f, .98f);
         }
 
         if (ClientStormState.tornado()) {
@@ -70,6 +90,10 @@ public final class StormVisualRenderer {
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         matrices.pop();
+
+        GL13.glActiveTexture(GL13.GL_TEXTURE1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+        GL13.glActiveTexture(previousActiveTexture);
     }
 
     private static void draw(
@@ -91,6 +115,7 @@ public final class StormVisualRenderer {
             case 0 -> 88;
             case 1 -> 80;
             case 2 -> 64;
+            case 4 -> 72;
             default -> 56;
         });
         set(shader, "uDensity", density);
@@ -150,6 +175,11 @@ public final class StormVisualRenderer {
     }
 
     private static void set(ShaderProgram shader, String name, int value) {
+        GlUniform uniform = shader.getUniform(name);
+        if (uniform != null) uniform.set(value);
+    }
+
+    private static void setMatrix(ShaderProgram shader, String name, Matrix4f value) {
         GlUniform uniform = shader.getUniform(name);
         if (uniform != null) uniform.set(value);
     }

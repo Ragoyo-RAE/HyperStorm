@@ -1,7 +1,11 @@
 {
   "vertex": "hyperstorm:storm_volume",
   "fragment": "hyperstorm:storm_volume",
-  "samplers": [],
+  "samplers": [
+    {
+      "name": "uDepthTexture"
+    }
+  ],
   "attributes": [
     "Position",
     "UV0",
@@ -180,6 +184,38 @@
       "values": [
         1,
         0
+      ]
+    },
+    {
+      "name": "uViewportSize",
+      "type": "float2",
+      "count": 2,
+      "values": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "name": "uInverseProjection",
+      "type": "matrix4x4",
+      "count": 16,
+      "values": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
       ]
     }
   ]

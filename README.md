@@ -21,7 +21,9 @@ All commands require permission level 2 (operator/cheats enabled).
 - Client-side interpolation smooths the 10 Hz server position snapshots; wind vectors are selected per player dimension so a storm in another dimension cannot steer the tornado view.
 - Cloud advection and rain-curtain orientation driven by the synchronized wind direction rather than a hard-coded world axis.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
-- Ray-marched rain curtains and tornado/debris density fields.
+- Ray-marched rain curtains with individually resolved, wind-slanted GPU rain streaks, plus tornado/debris density fields.
+- Main-framebuffer depth sampling with inverse-projection reconstruction; volume ray marches stop at opaque terrain and entities.
+- A separate ray-marched lightning volume extends branching discharges from the cloud base to ground level.
 - Procedural branching in-cloud lightning filaments with brief paired blue-white flashes that illuminate the cloud volume.
 - Camera-basis-aware ray reconstruction and world-space volume intersection.
 - Adaptive sample budgets per volume type and temporally/pixel-jittered ray samples.
@@ -30,7 +32,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Not implemented yet
 
-This is not a finished realistic weather simulation. The current precipitation curtains do not yet produce individual GPU rain streaks, ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Ground-reaching lightning and physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, depth-buffer clipping and in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+This is not a finished realistic weather simulation. The current precipitation curtains now include individual GPU rain streaks, but do not yet produce ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 

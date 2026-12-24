@@ -10,6 +10,9 @@ uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
 uniform vec2 uWindDirection;
+uniform vec2 uViewportSize;
+uniform mat4 uInverseProjection;
+uniform sampler2D uDepthTexture;
 uniform vec4 uColor;
 uniform vec3 uCamera;
 uniform vec3 uCenter;
@@ -143,8 +146,20 @@ float rainWallDensity(vec3 p) {
     float curtain = exp(-pow(shear * 2.4, 2.0));
     float bands = .55 + .45 * fbm(vec3(p.x * 7.0, p.y * 3.0, p.z * 4.0 + uTime * .002));
     float streaks = hsNoise3(vec3(p.x * 26.0, p.y * 5.0, p.z * 15.0 + uTime * .004));
+    vec3 dropSpace = vec3(p.x * 46.0 - p.y * .72,
+        p.y * 5.2 - uTime * .0026, p.z * 42.0 - p.y * .38);
+    vec3 dropCell = floor(dropSpace);
+    vec3 dropLocal = fract(dropSpace);
+    float dropX = hash31(dropCell + vec3(3.1, 8.7, 2.4));
+    float dropZ = hash31(dropCell + vec3(6.2, 1.9, 9.3));
+    vec2 dropOffset = dropLocal.xz - vec2(dropX, dropZ);
+    float dropCore = exp(-dot(dropOffset, dropOffset) * 1450.0);
+    float dropLength = smoothstep(.015, .12, dropLocal.y)
+        * (1.0 - smoothstep(.72, .98, dropLocal.y));
+    float individualDrops = dropCore * dropLength;
     float vertical = smoothstep(-1.0, -.78, p.y) * (1.0 - smoothstep(.76, 1.0, p.y));
-    return clamp(curtain * bands * smoothstep(.20, .68, streaks) * vertical * .82, 0.0, 1.0);
+    float rainBody = smoothstep(.20, .68, streaks) * .34;
+    return clamp(curtain * bands * vertical * (rainBody + individualDrops * 1.9), 0.0, 1.0);
 }
 
 float debrisDensity(vec3 p) {
@@ -182,7 +197,7 @@ float lightningEmission(vec3 p) {
     if (pulse < .002) return 0.0;
 
     float timeWarp = uTime * .0018;
-    vec3 a = vec3(-.20, -.84, .10);
+    vec3 a = vec3(-.20, -.985, .10);
     vec3 b = vec3(-.08 + .045 * sin(timeWarp * 2.0), -.40,
         .06 + .035 * cos(timeWarp * 1.7));
     vec3 c = vec3(.015 + .055 * sin(timeWarp * 1.3 + 1.0), .08,
@@ -225,6 +240,7 @@ float fieldDensity(vec3 p) {
     if (uShape == 1) return tornadoDensity(p);
     if (uShape == 2) return rainWallDensity(p);
     if (uShape == 3) return debrisDensity(p);
+    if (uShape == 4) return lightningEmission(p);
     return cloudDensity(p);
 }
 
@@ -281,6 +297,16 @@ void main() {
         float distanceAlongRay = nearT + (float(sampleIndex) + jitter) * stepLength;
         if (distanceAlongRay > farT) break;
 
+        vec2 screenUv = gl_FragCoord.xy / uViewportSize;
+        float sceneDepth = texture(uDepthTexture, screenUv).r;
+        if (sceneDepth < .999999) {
+            vec4 sceneView = uInverseProjection
+                * vec4(screenUv * 2.0 - 1.0, sceneDepth * 2.0 - 1.0, 1.0);
+            sceneView.xyz /= sceneView.w;
+            float opaqueDistance = length(sceneView.xyz);
+            if (distanceAlongRay > opaqueDistance + .12) break;
+        }
+
         vec3 position = origin + direction * distanceAlongRay;
         float density = fieldDensity(position) * uDensity;
         if (density > .008) {
@@ -300,13 +326,16 @@ void main() {
                 + forwardScatter * .08 + cloudFlash * .72) * heightLight * phase;
 
             float extinction = uShape == 1 ? 3.7
-                : (uShape == 2 ? 1.25 : (uShape == 3 ? 2.5 : 2.15));
+                : (uShape == 2 ? 1.65 : (uShape == 3 ? 2.5 : (uShape == 4 ? 6.2 : 2.15)));
             float opacity = 1.0 - exp(-density * stepLength * extinction);
             accumulatedLight += transmittance * opacity * uColor.rgb * shade;
             if (uShape == 0) {
                 float bolt = lightningEmission(position) * cloudDensity(position);
                 accumulatedLight += transmittance * vec3(.64, .78, 1.0)
                     * bolt * stepLength * 5.5;
+            } else if (uShape == 4) {
+                accumulatedLight += transmittance * vec3(.58, .76, 1.0)
+                    * lightningEmission(position) * stepLength * 8.0;
             }
             transmittance *= 1.0 - opacity;
         }
