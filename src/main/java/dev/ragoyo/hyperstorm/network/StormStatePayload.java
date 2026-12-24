@@ -5,15 +5,13 @@ import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
-/** Server snapshot for storm motion, intensity and lifecycle state. */
+/** Server snapshot for storm position, wind direction, wind estimate and pressure deficit. */
 public record StormStatePayload(
     boolean stormActive, boolean tornadoActive,
     double stormX, double stormY, double stormZ,
     double tornadoX, double tornadoY, double tornadoZ,
     float windX, float windZ, float windSpeedMph, float pressureDropHpa,
-    int efScale, long worldTicks,
-    int lifecyclePhase, float lifecycleProgress,
-    float mesocycloneRotation, float tornadoPotential
+    int efScale, long worldTicks
 ) implements CustomPayload {
     public static final Id<StormStatePayload> ID =
         new Id<>(Identifier.of("hyperstorm", "storm_state"));
@@ -25,8 +23,7 @@ public record StormStatePayload(
             buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
             buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
             buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
-            buffer.readVarInt(), buffer.readVarLong(), buffer.readVarInt(),
-            buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+            buffer.readVarInt(), buffer.readVarLong(), buffer.readVarInt(), buffer.readFloat(),\n            buffer.readFloat(), buffer.readFloat());
     }
 
     private void write(RegistryByteBuf buffer) {
@@ -37,11 +34,7 @@ public record StormStatePayload(
         buffer.writeFloat(windX); buffer.writeFloat(windZ);
         buffer.writeFloat(windSpeedMph); buffer.writeFloat(pressureDropHpa);
         buffer.writeVarInt(efScale);
-        buffer.writeVarLong(worldTicks);
-        buffer.writeVarInt(lifecyclePhase);
-        buffer.writeFloat(lifecycleProgress);
-        buffer.writeFloat(mesocycloneRotation);
-        buffer.writeFloat(tornadoPotential);
+        buffer.writeVarLong(worldTicks);\n        buffer.writeVarInt(lifecyclePhase);\n        buffer.writeFloat(lifecycleProgress);\n        buffer.writeFloat(mesocycloneRotation);\n        buffer.writeFloat(tornadoPotential);
     }
 
     @Override
