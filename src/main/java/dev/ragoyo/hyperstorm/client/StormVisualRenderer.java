@@ -13,6 +13,7 @@ import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
@@ -76,6 +77,25 @@ public final class StormVisualRenderer {
                 7, 36, 39, time, 2, 1.18f, 1.0f, .37f, .42f, .49f, .76f);
             draw(shader, matrices, camera, center.add(0, 57, 0),
                 24, 58, 24, time, 4, 1.0f, 1.0f, .66f, .79f, 1.0f, .98f);
+
+            // Four lightweight impact rings follow sampled terrain height. Only loaded
+            // chunks are queried; no chunk generation or block edits are triggered.
+            int impactIndex = 0;
+            for (int offsetX : new int[] {-18, 18}) {
+                for (int offsetZ : new int[] {-18, 18}) {
+                    int blockX = (int) Math.floor(center.x) + offsetX;
+                    int blockZ = (int) Math.floor(center.z) + offsetZ;
+                    if (!context.world().isChunkLoaded(blockX >> 4, blockZ >> 4)) continue;
+                    int surfaceY = context.world().getTopY(
+                        Heightmap.Type.MOTION_BLOCKING, blockX, blockZ
+                    );
+                    draw(shader, matrices, camera,
+                        new Vec3d(blockX + .5, surfaceY + .025, blockZ + .5),
+                        3.4f, .22f, 3.4f, time + impactIndex * 23.0f,
+                        5, .92f, 1.0f, .38f, .52f, .60f, .58f);
+                    impactIndex++;
+                }
+            }
         }
 
         if (ClientStormState.tornado()) {
@@ -116,6 +136,7 @@ public final class StormVisualRenderer {
             case 1 -> 80;
             case 2 -> 64;
             case 4 -> 72;
+            case 5 -> 24;
             default -> 56;
         });
         set(shader, "uDensity", density);

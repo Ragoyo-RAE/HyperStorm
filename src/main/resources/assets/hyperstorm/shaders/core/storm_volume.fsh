@@ -241,6 +241,18 @@ float fieldDensity(vec3 p) {
     if (uShape == 2) return rainWallDensity(p);
     if (uShape == 3) return debrisDensity(p);
     if (uShape == 4) return lightningEmission(p);
+    if (uShape == 5) {
+        float radius = length(p.xz);
+        float seed = hash31(floor(uCenter / 4.0));
+        float cycle = fract(uTime * .012 + seed);
+        float ringRadius = .10 + cycle * .82;
+        float expandingRing = exp(-pow((radius - ringRadius) * 48.0, 2.0)) * (1.0 - cycle);
+        float impactCrown = exp(-pow((radius - .105) * 26.0, 2.0)) * exp(-cycle * 5.0);
+        float surfaceMask = exp(-abs(p.y) * 38.0);
+        float fineRipples = .5 + .5 * sin(radius * 92.0 - uTime * .075);
+        return clamp((expandingRing * .92 + impactCrown * .26
+            + expandingRing * fineRipples * .18) * surfaceMask, 0.0, 1.0);
+    }
     return cloudDensity(p);
 }
 
@@ -326,7 +338,7 @@ void main() {
                 + forwardScatter * .08 + cloudFlash * .72) * heightLight * phase;
 
             float extinction = uShape == 1 ? 3.7
-                : (uShape == 2 ? 1.65 : (uShape == 3 ? 2.5 : (uShape == 4 ? 6.2 : 2.15)));
+                : (uShape == 2 ? 1.65 : (uShape == 3 ? 2.5 : (uShape == 4 ? 6.2 : (uShape == 5 ? 3.0 : 2.15))));
             float opacity = 1.0 - exp(-density * stepLength * extinction);
             accumulatedLight += transmittance * opacity * uColor.rgb * shade;
             if (uShape == 0) {

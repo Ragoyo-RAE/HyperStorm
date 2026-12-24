@@ -24,6 +24,7 @@ All commands require permission level 2 (operator/cheats enabled).
 - Ray-marched rain curtains with individually resolved, wind-slanted GPU rain streaks, plus tornado/debris density fields.
 - Main-framebuffer depth sampling with inverse-projection reconstruction; volume ray marches stop at opaque terrain and entities.
 - A separate ray-marched lightning volume extends branching discharges from the cloud base to ground level.
+- Four animated GPU splash/ripple rings are positioned from the client world's loaded terrain heightmap around the supercell; they never generate chunks or alter blocks.
 - Procedural branching in-cloud lightning filaments with brief paired blue-white flashes that illuminate the cloud volume.
 - Camera-basis-aware ray reconstruction and world-space volume intersection.
 - Adaptive sample budgets per volume type and temporally/pixel-jittered ray samples.
@@ -32,7 +33,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Not implemented yet
 
-This is not a finished realistic weather simulation. The current precipitation curtains now include individual GPU rain streaks, but do not yet produce ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+This is not a finished realistic weather simulation. The current precipitation curtains now include individual GPU rain streaks, and now include animated terrain-height splash rings; persistent puddles and wet-terrain materials are still future work. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 
