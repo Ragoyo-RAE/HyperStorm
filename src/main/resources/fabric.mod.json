@@ -8,7 +8,8 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.ragoyo.hyperstorm.HyperStorm"]
+    "main": ["dev.ragoyo.hyperstorm.HyperStorm"],
+    "client": ["dev.ragoyo.hyperstorm.client.HyperStormClient"]
   },
   "depends": {
     "fabricloader": ">=0.16.5",
