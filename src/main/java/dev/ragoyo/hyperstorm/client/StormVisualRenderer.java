@@ -71,6 +71,14 @@ public final class StormVisualRenderer {
             Vec3d center = ClientStormState.stormPos();
             draw(shader, matrices, camera, center.add(0, 57, 0),
                 96, 46, 76, time, 0, 1.0f, 1.0f, .48f, .52f, .59f, .98f);
+            // A broad, low mesocyclone circulation layer makes the organised
+            // storm's rotating wall cloud and curved inflow bands visible.
+            draw(shader, matrices, camera, center.add(0, 35, 0),
+                82, 21, 68, time, 7,
+                .78f + ClientStormState.mesocycloneRotation() * .48f,
+                .85f + ClientStormState.mesocycloneRotation() * .35f,
+                .39f, .43f, .49f,
+                .28f + ClientStormState.mesocycloneRotation() * .38f);
             draw(shader, matrices, camera, center.add(-42, 12, 4),
                 7, 38, 43, time, 2, 1.15f, 1.0f, .38f, .43f, .50f, .76f);
             draw(shader, matrices, camera, center.add(39, 10, -8),
@@ -150,6 +158,7 @@ public final class StormVisualRenderer {
             case 2 -> 64;
             case 4 -> 72;
             case 5 -> 24;
+            case 7 -> 76;
             default -> 56;
         });
         set(shader, "uDensity", density);
@@ -158,6 +167,7 @@ public final class StormVisualRenderer {
             ? .55f + ClientStormState.efScale() * .13f
             : .35f + Math.min(1.0f, ClientStormState.windSpeedMph() / 220.0f) * .18f);
         set(shader, "uPressureDrop", ClientStormState.pressureDropHpa());
+        set(shader, "uMesoRotation", ClientStormState.mesocycloneRotation());
         set(shader, "uWetness", shape == 6 ? ClientStormState.wetnessAt(center.x, center.z) : 0.0f);
         set2(shader, "uWindDirection", ClientStormState.windX(), ClientStormState.windZ());
         set3(shader, "uCamera", (float) camera.x, (float) camera.y, (float) camera.z);

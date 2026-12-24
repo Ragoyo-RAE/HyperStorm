@@ -110,7 +110,9 @@
       "name": "uWetness",
       "type": "float",
       "count": 1,
-      "values": [0]
+      "values": [
+        0
+      ]
     },
     {
       "name": "uPressureDrop",
@@ -230,6 +232,14 @@
         0,
         0,
         1
+      ]
+    },
+    {
+      "name": "uMesoRotation",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
       ]
     }
   ]

@@ -10,6 +10,7 @@ uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
 uniform float uPressureDrop;
+uniform float uMesoRotation;
 uniform float uWetness;
 uniform vec2 uWindDirection;
 uniform vec2 uViewportSize;
@@ -73,7 +74,16 @@ float fbm(vec3 p) {
 
 // Continuous, domain-warped cloud density: no stacked spheres or ellipsoid lobes.
 float cloudDensity(vec3 p) {
-    vec3 advected = p + vec3(uWindDirection.x, 0.0, uWindDirection.y)
+    float mesoAngle = uTime * (.00028 + uMesoRotation * .00115);
+    float mesoCos = cos(mesoAngle);
+    float mesoSin = sin(mesoAngle);
+    vec2 stormRelative = p.xz;
+    vec2 rotatingStorm = vec2(
+        stormRelative.x * mesoCos - stormRelative.y * mesoSin,
+        stormRelative.x * mesoSin + stormRelative.y * mesoCos
+    );
+    vec3 advected = vec3(rotatingStorm.x, p.y, rotatingStorm.y)
+        + vec3(uWindDirection.x, 0.0, uWindDirection.y)
         * (uTime * .00075 * uWind);
     vec3 warp = vec3(
         fbm(advected * 2.9 + vec3(0, uTime * .0005, 0)),
@@ -108,6 +118,31 @@ float cloudDensity(vec3 p) {
     float body = smoothstep(.505 - convective, .665 - convective, field);
     float edge = smoothstep(.18, .72, fine * .62 + wisps * .38);
     return clamp(body * envelope * (.76 + edge * .24), 0.0, 1.0);
+}
+
+// Rotating low-level mesocyclone structure: two broad spiral inflow bands
+// wrap a lowered wall-cloud ring and tighten as storm organisation increases.
+float mesocycloneDensity(vec3 p) {
+    float rotation = clamp(uMesoRotation, 0.0, 1.0);
+    float radius = length(p.xz);
+    float angle = atan(p.z, p.x);
+    float angularDrift = uTime * (.00042 + rotation * .00135);
+    float spiralPhase = angle + radius * (5.2 + rotation * 3.8) - angularDrift;
+    float armA = pow(max(0.0, .5 + .5 * cos(spiralPhase)), 5.0);
+    float armB = pow(max(0.0, .5 + .5 * cos(spiralPhase + 3.14159)), 7.0) * .62;
+    float outerInflow = smoothstep(.20, .48, radius) * (1.0 - smoothstep(.91, 1.08, radius));
+    float wallCloudRing = exp(-pow((radius - (.43 + .035 * sin(angle * 2.0 - angularDrift))) * 5.0, 2.0));
+    float loweredBase = exp(-pow((p.y + .42 + .10 * cos(angle - angularDrift)) * 3.1, 2.0));
+    float risingTower = exp(-dot(p.xz - vec2(-.12, .04), p.xz - vec2(-.12, .04)) * 8.0)
+        * smoothstep(-.38, .24, p.y) * (1.0 - smoothstep(.72, 1.0, p.y));
+    float turbulentEdges = .68 + .32 * fbm(vec3(p.x * 8.0, p.y * 5.0, p.z * 8.0)
+        + vec3(uTime * .0008, 0.0, -uTime * .0006));
+    float organisedBands = (armA + armB) * outerInflow
+        * exp(-pow((p.y + .27) * 2.0, 2.0));
+    float wallCloud = wallCloudRing * loweredBase * (.42 + rotation * .40);
+    return clamp((organisedBands * (.20 + rotation * .72)
+        + wallCloud * (.18 + rotation * .48)
+        + risingTower * (.08 + rotation * .26)) * turbulentEdges * uDetail, 0.0, 1.0);
 }
 
 float tornadoProfile(float height) {
@@ -246,6 +281,7 @@ float fieldDensity(vec3 p) {
     if (uShape == 2) return rainWallDensity(p);
     if (uShape == 3) return debrisDensity(p);
     if (uShape == 4) return lightningEmission(p);
+    if (uShape == 7) return mesocycloneDensity(p);
     if (uShape == 6) {
         vec2 worldXZ = uCenter.xz + p.xz * uHalfSize.xz;
         vec2 tile = floor(worldXZ / 4.0);
@@ -354,7 +390,7 @@ void main() {
             float heightLight = clamp(position.y * .38 + .64, .16, 1.0);
             float ambient = uShape == 0 ? .24 : (uShape == 2 ? .34 : .12);
             float phase = .72 + .28 * forwardScatter;
-            float cloudFlash = uShape == 0 ? lightningPulse() : 0.0;
+            float cloudFlash = (uShape == 0 || uShape == 7) ? lightningPulse() : 0.0;
             float shade = (ambient + shadow * .24 + rimLight * (uShape == 0 ? .18 : .07)
                 + forwardScatter * .08 + cloudFlash * .72) * heightLight * phase;
             if (uShape == 6) {
