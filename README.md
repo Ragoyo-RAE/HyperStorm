@@ -20,7 +20,7 @@ All commands require permission level 2 (operator/cheats enabled).
 - EF0–EF5 presets provide representative wind estimates and pressure-deficit values. These are gameplay parameters, not live meteorological measurements.
 - Pressure deficit feeds the rendered funnel profile and convective cloud forcing.
 - Tornado damage passes sweep a widening, irregular swath around the moving track, inspect only already-loaded chunks, and damage exposed timber, leaves, glass, wool, doors, fences, panes, stairs, slabs and other lightweight structural pieces according to intensity, height and block hardness. Broken blocks retain normal drops.
-- Matching block-display fragments spawn from the exact states removed by the damage pass. Fragments are thrown outward and tangentially, receive wind drift and gravity, bounce softly at terrain level, spin, and expire after a bounded lifetime. The debris population is capped.
+- Matching block-display fragments spawn from the exact states removed by the damage pass. Fragments are thrown outward and tangentially, then respond to vortex inflow, circulation, storm advection, gravity and core updraft. Their simulated motion includes approximate solid-block impacts, damped rebounds, terrain contact, angular spin, speed limits, chunk-boundary cleanup and a bounded lifetime. The debris population is capped.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
 - Ray-marched rain curtains with individual wind-slanted GPU rain streaks, depth clipping, branching cloud-to-ground lightning and animated terrain-height splash/ripple rings.
 - CI validates shader metadata, GLSL compilation, Gradle build and runtime JAR packaging.

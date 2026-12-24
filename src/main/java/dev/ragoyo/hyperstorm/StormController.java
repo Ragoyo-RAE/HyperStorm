@@ -55,7 +55,7 @@ public final class StormController {
     // Fragments are spawned from the exact block state removed by the damage pass.
     private record Debris(
         BlockDisplayEntity entity, double vx, double vy, double vz,
-        double spin, int age
+        double yawSpin, double pitchSpin, int age, int bounces
     ) {}
 
     private StormController() {}
@@ -157,7 +157,7 @@ public final class StormController {
         }
         if (tornadoActive && tornadoWorld != null) {
             advanceTornado();
-            if (ticks % 2 == 0) updateDebris();
+            updateDebris();
             if (ticks % 10 == 0) applyTornadoDamage();
         }
 
@@ -205,8 +205,10 @@ public final class StormController {
             int z = (int) Math.floor(tornadoCenter.z + Math.sin(angle) * radius);
             if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
             int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-            for (int dy = 0; dy < 16; dy++) {
-                int y = surfaceY - 1 + dy;
+            // Include the structure below its roofline as well as exposed roof pieces.
+            // The heightmap often returns the roof itself, not the terrain beneath it.
+            for (int dy = 0; dy < 27; dy++) {
+                int y = surfaceY - 23 + dy;
                 if (y < world.getBottomY() || y >= world.getTopY()) continue;
                 pos.set(x, y, z);
                 BlockState state = world.getBlockState(pos);
@@ -224,7 +226,7 @@ public final class StormController {
                 if (!(leaves || timber || fabric || glassLike || lightStructure || roofOrWall)) continue;
                 float hardness = state.getHardness(world, pos);
                 if (hardness < 0 || hardness > 2.5f + tornadoEf * 2.2f) continue;
-                double heightFactor = dy <= 2 ? 1.0 : Math.max(0.18, 1.0 - dy * 0.052);
+                double heightFactor = dy >= 20 ? 1.0 : Math.max(0.30, 0.42 + dy * 0.029);
                 double materialFactor = leaves ? 1.65 : glassLike ? 1.8
                     : fabric ? 1.5 : lightStructure ? 1.35 : roofOrWall ? 0.82 : 1.0;
                 double hardnessFactor = 1.0 / (1.0 + Math.max(0.0, hardness) * 0.22);
@@ -257,7 +259,8 @@ public final class StormController {
     }
 
     private static void spawnDamageFragment(ServerWorld world, BlockPos source, BlockState state, double radialAngle) {
-        if (debris.size() >= 72) {
+        // Bound entity count; discard the oldest visual fragment before adding another.
+        if (debris.size() >= 96) {
             Debris oldest = debris.remove(0);
             if (!oldest.entity().isRemoved()) oldest.entity().discard();
         }
@@ -266,50 +269,112 @@ public final class StormController {
         NbtCompound nbt = new NbtCompound();
         nbt.put("block_state", NbtHelper.fromBlockState(state));
         display.readNbt(nbt);
-        display.setNoGravity(true);
+        display.setNoGravity(true); // Motion is integrated explicitly below.
         display.setInvulnerable(true);
         display.setSilent(true);
         display.addCommandTag("hyperstorm_debris");
         display.setPosition(source.getX() + 0.5, source.getY() + 0.5, source.getZ() + 0.5);
 
-        double outward = 0.055 + tornadoEf * 0.018;
-        double tangent = 0.075 + tornadoEf * 0.022;
+        double outward = 0.045 + tornadoEf * 0.014;
+        double tangent = 0.060 + tornadoEf * 0.020;
         double vx = Math.cos(radialAngle) * outward - tornadoWindZ * tangent;
         double vz = Math.sin(radialAngle) * outward + tornadoWindX * tangent;
-        double vy = 0.10 + tornadoEf * 0.055 + ((source.getY() * 31L + ticks) & 7L) * 0.012;
-        double spin = (0.12 + tornadoEf * 0.045) * (((source.getX() ^ source.getZ()) & 1) == 0 ? 1 : -1);
-        if (world.spawnEntity(display)) debris.add(new Debris(display, vx, vy, vz, spin, 0));
+        double vy = 0.11 + tornadoEf * 0.052 + ((source.getY() * 31L + ticks) & 7L) * 0.010;
+        double spinSign = (((source.getX() ^ source.getZ()) & 1) == 0) ? 1.0 : -1.0;
+        double yawSpin = spinSign * (7.0 + tornadoEf * 2.2);
+        double pitchSpin = -spinSign * (4.0 + tornadoEf * 1.4);
+        if (world.spawnEntity(display)) {
+            debris.add(new Debris(display, vx, vy, vz, yawSpin, pitchSpin, 0, 0));
+        }
     }
 
     private static void updateDebris() {
         for (int index = debris.size() - 1; index >= 0; index--) {
             Debris fragment = debris.get(index);
             BlockDisplayEntity entity = fragment.entity();
-            if (entity.isRemoved() || fragment.age() >= 100) {
+            ServerWorld world = tornadoWorld;
+            if (entity.isRemoved() || world == null || fragment.age() >= 160) {
                 if (!entity.isRemoved()) entity.discard();
                 debris.remove(index);
                 continue;
             }
-            double windPush = 0.0015 + tornadoEf * 0.00065;
-            double vx = fragment.vx() * 0.985 + tornadoWindX * windPush;
-            double vz = fragment.vz() * 0.985 + tornadoWindZ * windPush;
-            double vy = fragment.vy() - 0.012;
+
+            double px = entity.getX() - tornadoCenter.x;
+            double pz = entity.getZ() - tornadoCenter.z;
+            double radialDistance = Math.sqrt(px * px + pz * pz);
+            double invRadius = radialDistance < 0.001 ? 0.0 : 1.0 / radialDistance;
+            double radialX = px * invRadius;
+            double radialZ = pz * invRadius;
+            double tangentialX = -radialZ;
+            double tangentialZ = radialX;
+
+            // A vortex has inward pull and tangential circulation; the background
+            // storm wind advects fragments down-track. Updraft weakens away from core.
+            double coreFalloff = Math.max(0.0, 1.0 - radialDistance / (12.0 + tornadoEf * 2.5));
+            double swirl = (0.0018 + tornadoEf * 0.00065) * coreFalloff;
+            double inflow = (0.0008 + tornadoEf * 0.00035) * coreFalloff;
+            double windPush = 0.0007 + tornadoEf * 0.00032;
+            double vx = fragment.vx() * 0.992 + tornadoWindX * windPush
+                + tangentialX * swirl - radialX * inflow;
+            double vz = fragment.vz() * 0.992 + tornadoWindZ * windPush
+                + tangentialZ * swirl - radialZ * inflow;
+            double vy = fragment.vy() - 0.0095 + coreFalloff * (0.0018 + tornadoEf * 0.0007);
+
+            // Prevent numerical runaway while allowing EF5 fragments to travel farther.
+            double horizontalSpeed = Math.sqrt(vx * vx + vz * vz);
+            double maxSpeed = 0.24 + tornadoEf * 0.055;
+            if (horizontalSpeed > maxSpeed) {
+                double scale = maxSpeed / horizontalSpeed;
+                vx *= scale;
+                vz *= scale;
+            }
+            vy = Math.max(-0.28, Math.min(0.34 + tornadoEf * 0.025, vy));
+
             double x = entity.getX() + vx;
             double y = entity.getY() + vy;
             double z = entity.getZ() + vz;
-            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-            if (entity.getWorld().isChunkLoaded(bx >> 4, bz >> 4)) {
-                int ground = tornadoWorld.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz);
-                if (y <= ground + 0.05) {
-                    y = ground + 0.05;
-                    vy = Math.abs(vy) * 0.22;
-                    vx *= 0.72;
-                    vz *= 0.72;
-                }
+            int bx = (int) Math.floor(x);
+            int by = (int) Math.floor(y);
+            int bz = (int) Math.floor(z);
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4)
+                || by < world.getBottomY() || by >= world.getTopY()) {
+                entity.discard();
+                debris.remove(index);
+                continue;
             }
+
+            int bounces = fragment.bounces();
+            BlockPos collisionPos = new BlockPos(bx, by, bz);
+            BlockState obstacle = world.getBlockState(collisionPos);
+            if (!obstacle.getCollisionShape(world, collisionPos).isEmpty()) {
+                // Approximate fragment-vs-voxel collision: reflect horizontal travel
+                // and damp it rather than letting a display pass through solid walls.
+                vx = -vx * 0.38;
+                vz = -vz * 0.38;
+                vy = Math.max(0.035, Math.abs(vy) * 0.28);
+                x = entity.getX() + vx;
+                y = entity.getY() + vy;
+                z = entity.getZ() + vz;
+                bounces++;
+            }
+
+            int ground = world.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz);
+            if (y <= ground + 0.08) {
+                y = ground + 0.08;
+                vy = Math.abs(vy) * 0.24;
+                vx *= 0.68;
+                vz *= 0.68;
+                bounces++;
+            }
+
             entity.setPosition(x, y, z);
-            entity.setYaw(entity.getYaw() + (float) Math.toDegrees(fragment.spin()));
-            debris.set(index, new Debris(entity, vx, vy, vz, fragment.spin() * 0.992, fragment.age() + 1));
+            entity.setYaw(entity.getYaw() + (float) fragment.yawSpin());
+            entity.setPitch(entity.getPitch() + (float) fragment.pitchSpin());
+            double spinDamping = bounces > fragment.bounces() ? 0.84 : 0.996;
+            debris.set(index, new Debris(entity, vx, vy, vz,
+                fragment.yawSpin() * spinDamping,
+                fragment.pitchSpin() * spinDamping,
+                fragment.age() + 1, bounces));
         }
     }
 
