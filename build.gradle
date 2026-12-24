@@ -37,10 +37,6 @@ tasks.register('generateStormAudio', Exec) {
 }
 
 processResources.dependsOn tasks.named('generateStormAudio')
-// The generated OGG resources are also part of the sources archive input tree.
-tasks.named('sourcesJar') {
-    dependsOn tasks.named('generateStormAudio')
-}
 
 processResources {
     inputs.property 'version', project.version
@@ -52,6 +48,12 @@ processResources {
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
     withSourcesJar()
+}
+
+// withSourcesJar() creates sourcesJar, so configure its dependency only after
+// the Java component has registered that task.
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('generateStormAudio')
 }
 
 jar {

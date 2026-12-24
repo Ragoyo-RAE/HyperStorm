@@ -93,7 +93,7 @@ public final class StormAudioController {
 
     private static void play(MinecraftClient client, SoundEvent sound, float volume, float pitch) {
         if (client.world == null || client.player == null || volume <= 0.01f) return;
-        client.world.playSound(client.player,
+        client.world.playSound(null,
             client.player.getX(), client.player.getY(), client.player.getZ(),
             sound, SoundCategory.WEATHER, MathHelper.clamp(volume, 0.0f, 1.0f), pitch);
     }
