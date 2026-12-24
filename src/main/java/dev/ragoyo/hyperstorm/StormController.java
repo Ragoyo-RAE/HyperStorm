@@ -74,7 +74,7 @@ public final class StormController {
                         .then(net.minecraft.server.command.CommandManager.argument(
                             "ef", IntegerArgumentType.integer(0, 5))
                             .executes(context -> setIntensity(context.getSource(),
-                                IntegerArgumentType.getInteger(context, "ef")))))
+                                IntegerArgumentType.getInteger(context, "ef"))))))
                 .then(net.minecraft.server.command.CommandManager.literal("status")
                     .executes(context -> status(context.getSource())))));
     }
