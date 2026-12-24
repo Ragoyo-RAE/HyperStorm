@@ -13,7 +13,7 @@ uniform vec3 uHalfSize;
 out vec4 fragColor;
 
 float hash31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-float noise3(vec3 p){
+float hsNoise3(vec3 p){
  vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
  float a=hash31(i),b=hash31(i+vec3(1,0,0)),c=hash31(i+vec3(0,1,0)),d=hash31(i+vec3(1,1,0));
  float e=hash31(i+vec3(0,0,1)),f1=hash31(i+vec3(1,0,1)),g=hash31(i+vec3(0,1,1)),h=hash31(i+vec3(1,1,1));
@@ -22,7 +22,7 @@ float noise3(vec3 p){
 float fbm(vec3 p){
  float sum=0.0,amp=.52,total=0.0;
  mat3 rot=mat3(0,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
- for(int i=0;i<6;i++){sum+=noise3(p)*amp;total+=amp;p=rot*p*2.02+vec3(13.1,7.7,3.4);amp*=.48;}
+ for(int i=0;i<6;i++){sum+=hsNoise3(p)*amp;total+=amp;p=rot*p*2.02+vec3(13.1,7.7,3.4);amp*=.48;}
  return sum/total;
 }
 
@@ -32,7 +32,7 @@ float cloudDensity(vec3 p){
  vec3 warp=vec3(fbm(q*2.9+vec3(0,uTime*.0005,0)),fbm(q*2.9+vec3(7.1,2.3,4.7)),fbm(q*2.9+vec3(3.4,8.2,1.6)))-.5;
  vec3 v=q+warp*.42*uDetail;
  float macro=fbm(v*3.5),billow=fbm(v*7.8+vec3(0,uTime*.0007,0));
- float medium=fbm(v*16.0-vec3(uTime*.001,0,0)),fine=noise3(v*34.0),wisps=noise3(v*61.0+warp*2.0);
+ float medium=fbm(v*16.0-vec3(uTime*.001,0,0)),fine=hsNoise3(v*34.0),wisps=hsNoise3(v*61.0+warp*2.0);
  float width=1.0-smoothstep(.78,1.18,abs(q.x+.10*sin(q.z*2.8)));
  float depth=1.0-smoothstep(.70,1.12,abs(q.z));
  float base=smoothstep(-.94,-.60,q.y),top=1.0-smoothstep(.82,1.02,q.y);
@@ -51,7 +51,7 @@ float tornadoDensity(vec3 p){
  float h=clamp((p.y+1)*.5,0,1),angle=atan(p.z,p.x),radius=length(p.xz);
  float spin=angle*2.7-h*22+uTime*.0042*uWind;
  vec3 sc=vec3(cos(spin)*2.7,h*9,sin(spin)*2.7);
- float turb=fbm(sc+vec3(uTime*.0007,0,0)),fine=noise3(sc*3.4-vec3(0,uTime*.0015,0));
+ float turb=fbm(sc+vec3(uTime*.0007,0,0)),fine=hsNoise3(sc*3.4-vec3(0,uTime*.0015,0));
  float outerR=tornadoProfile(h)*(1+.09*sin(angle*8+h*31-uTime*.004))+(turb-.5)*.11+(fine-.5)*.03;
  float innerR=max(.012,outerR*(.18+.08*turb));
  float sheath=(1-smoothstep(outerR-.065,outerR+.045,radius))*smoothstep(innerR-.025,innerR+.045,radius);
@@ -65,7 +65,7 @@ float rainWallDensity(vec3 p){
  float shear=p.x+.18*sin(p.y*4.5+uTime*.0015*uWind);
  float curtain=exp(-pow(shear*2.4,2));
  float bands=.55+.45*fbm(vec3(p.x*7,p.y*3,p.z*4+uTime*.002));
- float streaks=noise3(vec3(p.x*26,p.y*5,p.z*15+uTime*.004));
+ float streaks=hsNoise3(vec3(p.x*26,p.y*5,p.z*15+uTime*.004));
  float vertical=smoothstep(-1,-.78,p.y)*(1-smoothstep(.76,1,p.y));
  return clamp(curtain*bands*smoothstep(.20,.68,streaks)*vertical*.82,0,1);
 }
@@ -75,7 +75,7 @@ float debrisDensity(vec3 p){
  float orbit=exp(-pow((radius-ring)*3,2));
  float dust=fbm(vec3(p.x*5,p.y*3,p.z*5)+vec3(uTime*.0009,0,-uTime*.001));
  float ground=exp(-pow((p.y+.12)*2,2));
- float gaps=smoothstep(.26,.72,dust),spray=noise3(p*18+vec3(0,uTime*.001,0));
+ float gaps=smoothstep(.26,.72,dust),spray=hsNoise3(p*18+vec3(0,uTime*.001,0));
  return clamp(orbit*ground*(gaps*.68+smoothstep(.64,.88,spray)*.32),0,1);
 }
 float fieldDensity(vec3 p){if(uShape==1)return tornadoDensity(p);if(uShape==2)return rainWallDensity(p);if(uShape==3)return debrisDensity(p);return cloudDensity(p);}
