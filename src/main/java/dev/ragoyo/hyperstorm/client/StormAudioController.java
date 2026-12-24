@@ -41,7 +41,9 @@ public final class StormAudioController {
                 float volume = proximity * (0.22f + 0.43f * windStrength);
                 play(client, HyperStorm.STORM_WIND_SOUND, volume,
                     0.94f + random.nextFloat() * 0.12f);
-                windDelay = 190 + random.nextInt(35);
+                // Start the next ambience bed before the previous ~9-second clip ends,
+                // keeping a small overlap instead of leaving audible gaps.
+                windDelay = 150 + random.nextInt(20);
             }
 
             if (rainDelay-- <= 0 && proximity > 0.025f) {
@@ -51,7 +53,7 @@ public final class StormAudioController {
                     play(client, HyperStorm.HEAVY_RAIN_SOUND, volume,
                         0.96f + random.nextFloat() * 0.08f);
                 }
-                rainDelay = 190 + random.nextInt(35);
+                rainDelay = 150 + random.nextInt(20);
             }
 
             if (distantThunderDelay-- <= 0 && proximity > 0.04f) {
@@ -84,7 +86,7 @@ public final class StormAudioController {
                 float volume = (0.18f + near * 0.78f) * efGain;
                 play(client, HyperStorm.TORNADO_ROAR_SOUND, volume,
                     0.92f + random.nextFloat() * 0.16f);
-                tornadoRoarDelay = 190 + random.nextInt(35);
+                tornadoRoarDelay = 150 + random.nextInt(20);
             }
         } else {
             tornadoRoarDelay = 0;
