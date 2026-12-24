@@ -476,6 +476,33 @@ public final class StormController {
         }
     }
 
+
+    /**
+     * Returns a warning signal for a siren at this position. A live tornado
+     * triggers within 160 blocks; a strongly organised, tornado-capable
+     * supercell triggers within 180 blocks before tornadogenesis.
+     */
+    public static float warningSignal(ServerWorld world, BlockPos pos) {
+        double px = pos.getX() + 0.5;
+        double pz = pos.getZ() + 0.5;
+        if (tornadoActive && tornadoWorld == world) {
+            double dx = tornadoCenter.x - px;
+            double dz = tornadoCenter.z - pz;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance <= 160.0) return (float)Math.max(0.05, 1.0 - distance / 180.0);
+        }
+        if (stormActive && stormWorld == world) {
+            float potential = lifecycle.tornadoPotential();
+            if (potential >= 0.22f) {
+                double dx = stormCenter.x - px;
+                double dz = stormCenter.z - pz;
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                if (distance <= 180.0) return potential * (float)(1.0 - distance / 200.0);
+            }
+        }
+        return 0.0f;
+    }
+
     public static void reset(MinecraftServer server) {
         discardDebris();
         stormActive = false;

@@ -4,8 +4,30 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemGroups;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.sound.BlockSoundGroup;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
 public final class HyperStorm implements ModInitializer {
+ public static final Identifier SIREN_ID = Identifier.of("hyperstorm", "tornado_siren");
+ public static final SoundEvent TORNADO_SIREN_SOUND =
+     Registry.register(Registries.SOUND_EVENT, SIREN_ID, SoundEvent.of(SIREN_ID));
+ public static final Block TORNADO_SIREN =
+     Registry.register(Registries.BLOCK, SIREN_ID,
+         new TornadoSirenBlock(AbstractBlock.Settings.create()
+             .strength(3.0f).sounds(BlockSoundGroup.METAL).nonOpaque()));
+ public static final Item TORNADO_SIREN_ITEM =
+     Registry.register(Registries.ITEM, SIREN_ID, new BlockItem(TORNADO_SIREN, new Item.Settings()));
  @Override public void onInitialize() {
+  ItemGroupEvents.modifyEntriesEvent(ItemGroups.REDSTONE)
+      .register(entries -> entries.add(TORNADO_SIREN_ITEM));
   PayloadTypeRegistry.playS2C().register(StormStatePayload.ID, StormStatePayload.CODEC);
   StormController.registerCommands();
   ServerTickEvents.END_SERVER_TICK.register(StormController::tick);
