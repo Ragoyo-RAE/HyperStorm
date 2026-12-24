@@ -15,7 +15,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Implemented systems
 
-- Server-authoritative, randomized storm and tornado tracks, synchronized to clients at 10 Hz. Both systems choose new headings and travel speeds at irregular intervals, steer smoothly between targets, and meander rather than following a fixed scripted line.
+- Server-authoritative, randomized storm and tornado tracks, synchronized to clients at 10 Hz.\n- A staged supercell lifecycle progresses through forming, organising, mature, weakening and dissipating phases. Its organisation envelope drives a mesocyclone-rotation signal and a bounded tornado-development-potential value, synchronized to clients with the storm snapshot. The lifecycle ends cleanly and clears an active tornado/debris field when the storm dissipates. Both systems choose new headings and travel speeds at irregular intervals, steer smoothly between targets, and meander rather than following a fixed scripted line.
 - Tornadoes can recurve and wander independently; when a supercell is active in the same world, the tornado generally follows its broad direction while taking randomized deviations. EF intensity affects forward drift and turning response.
 - Tornado drift, lateral sway and debris orbit rate respond to selected EF intensity.
 - EF0–EF5 presets provide representative wind estimates and pressure-deficit values. These are gameplay parameters, not live meteorological measurements.
@@ -29,7 +29,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Known limitations
 
-The wind and pressure values are representative EF presets, not outputs from a physically coupled atmospheric solver. Structural collapse is a bounded, local integrity-and-support approximation rather than a full engineering solver; it does not yet preserve a detailed damage-path record or model whole-building load paths. Debris displays are visual fragments spawned from the exact block states removed, but they do not replace the original block drops or simulate full rigid-body collisions. Wetness and puddle appearance are client-rendered approximations tracked for the current client session, not stored water blocks or server-persisted terrain state; surfaces do not alter friction or interact with entities. Storm lifecycle evolution, in-game visual validation and performance profiling remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+The wind and pressure values are representative EF presets, not outputs from a physically coupled atmospheric solver. Structural collapse is a bounded, local integrity-and-support approximation rather than a full engineering solver; it does not yet preserve a detailed damage-path record or model whole-building load paths. Debris displays are visual fragments spawned from the exact block states removed, but they do not replace the original block drops or simulate full rigid-body collisions. Wetness and puddle appearance are client-rendered approximations tracked for the current client session, not stored water blocks or server-persisted terrain state; surfaces do not alter friction or interact with entities. The lifecycle is a gameplay state machine, not a thermodynamic or radar-data atmospheric solver; automatic tornado genesis is not yet enabled. In-game visual validation and performance profiling remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 

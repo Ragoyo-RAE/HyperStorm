@@ -13,7 +13,7 @@ public final class ClientStormState {
     private static Vec3d stormFrom = Vec3d.ZERO, stormTarget = Vec3d.ZERO;
     private static Vec3d tornadoFrom = Vec3d.ZERO, tornadoTarget = Vec3d.ZERO;
     private static float windX = 1.0f, windZ, windSpeedMph, pressureDropHpa;
-    private static int efScale = 2;
+    private static int efScale = 2;\n        lifecyclePhase = 0; lifecycleProgress = mesocycloneRotation = tornadoPotential = 0.0f;\n    private static int lifecyclePhase;\n    private static float lifecycleProgress, mesocycloneRotation, tornadoPotential;
     private static float positionBlend = 1.0f;
     private static long ticks;
     private static final int WET_CELL_SIZE = 22;
@@ -36,7 +36,7 @@ public final class ClientStormState {
         windSpeedMph = payload.windSpeedMph();
         pressureDropHpa = payload.pressureDropHpa();
         efScale = Math.max(0, Math.min(5, payload.efScale()));
-        ticks = payload.worldTicks(); positionBlend = 0.0f;
+        ticks = payload.worldTicks();\n        lifecyclePhase = Math.max(0, Math.min(4, payload.lifecyclePhase()));\n        lifecycleProgress = Math.max(0.0f, Math.min(1.0f, payload.lifecycleProgress()));\n        mesocycloneRotation = Math.max(0.0f, Math.min(1.0f, payload.mesocycloneRotation()));\n        tornadoPotential = Math.max(0.0f, Math.min(1.0f, payload.tornadoPotential()));\n        positionBlend = 0.0f;
     }
 
     public static void tick() {
@@ -117,6 +117,6 @@ public final class ClientStormState {
     public static float windZ() { return windZ; }
     public static float windSpeedMph() { return windSpeedMph; }
     public static float pressureDropHpa() { return pressureDropHpa; }
-    public static int efScale() { return efScale; }
+    public static int efScale() { return efScale; }\n    public static int lifecyclePhase() { return lifecyclePhase; }\n    public static float lifecycleProgress() { return lifecycleProgress; }\n    public static float mesocycloneRotation() { return mesocycloneRotation; }\n    public static float tornadoPotential() { return tornadoPotential; }
     public static long ticks() { return ticks; }
 }

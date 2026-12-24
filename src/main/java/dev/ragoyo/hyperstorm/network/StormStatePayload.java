@@ -23,7 +23,7 @@ public record StormStatePayload(
             buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
             buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
             buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
-            buffer.readVarInt(), buffer.readVarLong());
+            buffer.readVarInt(), buffer.readVarLong(), buffer.readVarInt(), buffer.readFloat(),\n            buffer.readFloat(), buffer.readFloat());
     }
 
     private void write(RegistryByteBuf buffer) {
@@ -34,7 +34,7 @@ public record StormStatePayload(
         buffer.writeFloat(windX); buffer.writeFloat(windZ);
         buffer.writeFloat(windSpeedMph); buffer.writeFloat(pressureDropHpa);
         buffer.writeVarInt(efScale);
-        buffer.writeVarLong(worldTicks);
+        buffer.writeVarLong(worldTicks);\n        buffer.writeVarInt(lifecyclePhase);\n        buffer.writeFloat(lifecycleProgress);\n        buffer.writeFloat(mesocycloneRotation);\n        buffer.writeFloat(tornadoPotential);
     }
 
     @Override
