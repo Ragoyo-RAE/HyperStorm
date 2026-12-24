@@ -99,17 +99,24 @@ public final class StormVisualRenderer {
             for (int lon = 0; lon < longitudeSlices; lon++) {
                 double a0 = Math.PI * 2.0 * lon / longitudeSlices + drift;
                 double a1 = Math.PI * 2.0 * (lon + 1) / longitudeSlices + drift;
-                double n00 = cloudNoise(lat, lon, seed);
-                double n01 = cloudNoise(lat, lon + 1, seed);
-                double n10 = cloudNoise(lat + 1, lon, seed);
-                double n11 = cloudNoise(lat + 1, lon + 1, seed);
+                double n00 = cloudNoise(lat, lon, seed, time);
+                double n01 = cloudNoise(lat, lon + 1, seed, time);
+                double n10 = cloudNoise(lat + 1, lon, seed, time);
+                double n11 = cloudNoise(lat + 1, lon + 1, seed, time);
                 double[] v00 = cloudPoint(x, y, z, rx, ry, rz, p0, a0, n00);
                 double[] v01 = cloudPoint(x, y, z, rx, ry, rz, p0, a1, n01);
                 double[] v11 = cloudPoint(x, y, z, rx, ry, rz, p1, a1, n11);
                 double[] v10 = cloudPoint(x, y, z, rx, ry, rz, p1, a0, n10);
-                double light = 0.78 + 0.22 * Math.max(0.0, Math.sin(p1) * 0.7
-                    + Math.cos(a0 + 0.8) * Math.cos(p1) * 0.3);
-                int shade = (int)(112 * light + 10 * n11);
+                // Approximate directional sunlight across the cloud surface.
+                double sunAngle = time * 0.00018;
+                double nx = Math.cos(a0) * Math.cos(p1);
+                double ny = Math.sin(p1);
+                double nz = Math.sin(a0) * Math.cos(p1);
+                double diffuse = Math.max(0.0,
+                    nx * Math.cos(sunAngle) * 0.55 + ny * 0.62
+                    + nz * Math.sin(sunAngle) * 0.55);
+                double light = 0.52 + diffuse * 0.48;
+                int shade = clampColor((int)(82 + 58 * light + 17 * n11));
                 int alpha = 218;
                 quad(out, matrices,
                     v00[0], v00[1], v00[2], v01[0], v01[1], v01[2],
@@ -131,11 +138,19 @@ public final class StormVisualRenderer {
         };
     }
 
-    private static double cloudNoise(int latitude, int longitude, int seed) {
-        double broad = Math.sin(latitude * 1.73 + seed * 2.1)
-            * Math.cos(longitude * 0.47 + seed * 1.3);
-        double detail = Math.sin(latitude * 4.1 + longitude * 1.91 + seed * 3.7);
-        return broad * 0.65 + detail * 0.35;
+    // Three overlapping procedural noise scales add billowing cloud detail.
+    private static double cloudNoise(int latitude, int longitude, int seed, long time) {
+        double drift = time * 0.003;
+        double broad = Math.sin(latitude * 1.31 + seed * 2.1 + drift * 0.35)
+            * Math.cos(longitude * 0.39 + seed * 1.3 + drift);
+        double medium = Math.sin(latitude * 3.7 + longitude * 1.27 + seed * 3.7 - drift * 1.4);
+        double fine = Math.sin(latitude * 8.3 - longitude * 4.9 + seed * 5.1 + drift * 2.2)
+            * Math.cos(latitude * 5.2 + longitude * 6.1 - drift);
+        return broad * 0.48 + medium * 0.34 + fine * 0.18;
+    }
+
+    private static int clampColor(int value) {
+        return Math.max(0, Math.min(255, value));
     }
 
     private static void drawFunnel(VertexConsumer out, MatrixStack matrices,
