@@ -107,6 +107,12 @@
       ]
     },
     {
+      "name": "uWetness",
+      "type": "float",
+      "count": 1,
+      "values": [0]
+    },
+    {
       "name": "uPressureDrop",
       "type": "float",
       "count": 1,

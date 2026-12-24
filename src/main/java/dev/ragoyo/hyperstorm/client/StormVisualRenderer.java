@@ -32,7 +32,7 @@ public final class StormVisualRenderer {
     private StormVisualRenderer() {}
 
     public static void render(WorldRenderContext context) {
-        if (context.world() == null || (!ClientStormState.storm() && !ClientStormState.tornado())) {
+        if (context.world() == null || (!ClientStormState.storm() && !ClientStormState.tornado() && ClientStormState.groundWetness() < 0.025f)) {
             return;
         }
 
@@ -98,6 +98,19 @@ public final class StormVisualRenderer {
             }
         }
 
+        if (ClientStormState.groundWetness() >= 0.025f) {
+            for (ClientStormState.WetPatch patch : ClientStormState.wetPatches()) {
+                int blockX = patch.blockX();
+                int blockZ = patch.blockZ();
+                if (!context.world().isChunkLoaded(blockX >> 4, blockZ >> 4)) continue;
+                int surfaceY = context.world().getTopY(Heightmap.Type.MOTION_BLOCKING, blockX, blockZ);
+                draw(shader, matrices, camera, new Vec3d(blockX + .5, surfaceY + .035, blockZ + .5),
+                    11.0f, .16f, 11.0f, time, 6,
+                    .75f + patch.wetness() * .65f, 1.0f,
+                    .13f, .19f, .23f, .20f + patch.wetness() * .52f);
+            }
+        }
+
         if (ClientStormState.tornado()) {
             Vec3d center = ClientStormState.tornadoPos();
             draw(shader, matrices, camera, center.add(0, 36, 0),
@@ -145,6 +158,7 @@ public final class StormVisualRenderer {
             ? .55f + ClientStormState.efScale() * .13f
             : .35f + Math.min(1.0f, ClientStormState.windSpeedMph() / 220.0f) * .18f);
         set(shader, "uPressureDrop", ClientStormState.pressureDropHpa());
+        set(shader, "uWetness", shape == 6 ? ClientStormState.wetnessAt(center.x, center.z) : 0.0f);
         set2(shader, "uWindDirection", ClientStormState.windX(), ClientStormState.windZ());
         set3(shader, "uCamera", (float) camera.x, (float) camera.y, (float) camera.z);
         set3(shader, "uCenter", (float) center.x, (float) center.y, (float) center.z);

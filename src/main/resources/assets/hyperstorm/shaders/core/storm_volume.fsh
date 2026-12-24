@@ -10,6 +10,7 @@ uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
 uniform float uPressureDrop;
+uniform float uWetness;
 uniform vec2 uWindDirection;
 uniform vec2 uViewportSize;
 uniform mat4 uInverseProjection;
@@ -245,6 +246,22 @@ float fieldDensity(vec3 p) {
     if (uShape == 2) return rainWallDensity(p);
     if (uShape == 3) return debrisDensity(p);
     if (uShape == 4) return lightningEmission(p);
+    if (uShape == 6) {
+        vec2 worldXZ = uCenter.xz + p.xz * uHalfSize.xz;
+        vec2 tile = floor(worldXZ / 4.0);
+        vec2 local = fract(worldXZ / 4.0);
+        float tileSeed = hash31(vec3(tile.x, 17.0, tile.y));
+        vec2 puddleCenter = vec2(hash31(vec3(tile, 3.7)),
+            hash31(vec3(tile + vec2(11.3, 5.1), 8.2)));
+        vec2 puddleDelta = (local - puddleCenter) * vec2(1.0, 1.35);
+        float puddleShape = 1.0 - smoothstep(.12, .47, length(puddleDelta));
+        float puddleMask = step(.31, tileSeed);
+        float surfaceFilm = .045 + puddleShape * puddleMask * .82;
+        float ripplePhase = length(puddleDelta) * 34.0 - uTime * .052 - tileSeed * 6.2831;
+        float ripple = pow(.5 + .5 * sin(ripplePhase), 12.0) * puddleShape * puddleMask;
+        float surfaceMask = exp(-abs(p.y) * 72.0);
+        return clamp((surfaceFilm + ripple * .10) * surfaceMask * uWetness, 0.0, 1.0);
+    }
     if (uShape == 5) {
         float radius = length(p.xz);
         float seed = hash31(floor(uCenter / 4.0));
@@ -340,11 +357,20 @@ void main() {
             float cloudFlash = uShape == 0 ? lightningPulse() : 0.0;
             float shade = (ambient + shadow * .24 + rimLight * (uShape == 0 ? .18 : .07)
                 + forwardScatter * .08 + cloudFlash * .72) * heightLight * phase;
+            if (uShape == 6) {
+                vec3 reflectedView = reflect(rayWorld, vec3(0.0, 1.0, 0.0));
+                float specular = pow(max(dot(reflectedView, sunWorld), 0.0), 38.0);
+                shade = (.22 + specular * .95) * (.45 + uWetness * .55);
+            }
 
             float extinction = uShape == 1 ? 3.7
-                : (uShape == 2 ? 1.65 : (uShape == 3 ? 2.5 : (uShape == 4 ? 6.2 : (uShape == 5 ? 3.0 : 2.15))));
+                : (uShape == 2 ? 1.65 : (uShape == 3 ? 2.5 : (uShape == 4 ? 6.2 : ((uShape == 5 || uShape == 6) ? 3.0 : 2.15))));
             float opacity = 1.0 - exp(-density * stepLength * extinction);
             accumulatedLight += transmittance * opacity * uColor.rgb * shade;
+            if (uShape == 6) {
+                accumulatedLight += transmittance * opacity * vec3(.30, .39, .48)
+                    * pow(max(dot(reflect(rayWorld, vec3(0.0, 1.0, 0.0)), sunWorld), 0.0), 38.0) * .55;
+            }
             if (uShape == 0) {
                 float bolt = lightningEmission(position) * cloudDensity(position);
                 accumulatedLight += transmittance * vec3(.64, .78, 1.0)
