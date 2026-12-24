@@ -37,7 +37,8 @@ public final class StormController {
     private static ServerWorld tornadoWorld;
     private static Vec3d stormCenter = Vec3d.ZERO;
     private static Vec3d tornadoCenter = Vec3d.ZERO;
-    private static long ticks;\n    private static final StormLifecycle lifecycle = new StormLifecycle();
+    private static long ticks;
+    private static final StormLifecycle lifecycle = new StormLifecycle();\n    private static final StormLifecycle lifecycle = new StormLifecycle();
     private static int tornadoEf = 2;
     private static long damagedBlocks;
     private static final float[] EF_WIND_MPH = {75, 98, 123, 150, 183, 220};
@@ -106,6 +107,7 @@ public final class StormController {
         windX = Math.cos(stormHeading);
         windZ = Math.sin(stormHeading);
         stormActive = true;
+        lifecycle.start(ticks);
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal(
             "[HyperStorm] Supercell started; it will drift with its own wind field."
@@ -179,6 +181,11 @@ public final class StormController {
 
         if (stormActive && stormWorld != null) {
             advanceStorm();
+            if (lifecycle.tick(ticks, tornadoActive)) {
+                stormActive = false;
+                stormWorld = null;
+                if (tornadoActive) { tornadoActive = false; tornadoWorld = null; discardDebris(); }
+            }
         }
         if (tornadoActive && tornadoWorld != null) {
             advanceTornado();
@@ -458,7 +465,8 @@ public final class StormController {
                 (float) playerWindX, (float) playerWindZ,
                 playerTornado ? EF_WIND_MPH[tornadoEf] : (playerStorm ? 65.0f : 0.0f),
                 playerTornado ? EF_PRESSURE_HPA[tornadoEf] : (playerStorm ? 4.0f : 0.0f),
-                tornadoEf, ticks
+                tornadoEf, ticks, lifecycle.phase().ordinal(), lifecycle.progress(),
+                lifecycle.mesocycloneRotation(), lifecycle.tornadoPotential()
             ));
         }
     }
@@ -486,6 +494,7 @@ public final class StormController {
         tornadoEf = 2;
         damagedBlocks = 0;
         ticks = 0;
+        lifecycle.start(0L);
         sync(server);
     }
 }
