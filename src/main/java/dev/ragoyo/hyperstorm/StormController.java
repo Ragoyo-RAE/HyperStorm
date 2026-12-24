@@ -37,7 +37,8 @@ public final class StormController {
     private static ServerWorld tornadoWorld;
     private static Vec3d stormCenter = Vec3d.ZERO;
     private static Vec3d tornadoCenter = Vec3d.ZERO;
-    private static long ticks;\n    private static final StormLifecycle lifecycle = new StormLifecycle();
+    private static long ticks;
+    private static final StormLifecycle lifecycle = new StormLifecycle();
     private static int tornadoEf = 2;
     private static long damagedBlocks;
     private static final float[] EF_WIND_MPH = {75, 98, 123, 150, 183, 220};
