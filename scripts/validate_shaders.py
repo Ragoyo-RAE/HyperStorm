@@ -62,7 +62,11 @@ def main() -> None:
             f"GLSL={sorted(declared_attributes)}, JSON={sorted(metadata_attributes)}"
         )
 
-    shader_uniforms = declarations(vertex + "\n" + fragment, "uniform")
+    shader_uniforms = {
+        name: glsl_type
+        for name, glsl_type in declarations(vertex + "\n" + fragment, "uniform").items()
+        if not glsl_type.startswith("sampler")
+    }
     metadata_uniforms = {
         entry.get("name"): entry.get("type")
         for entry in metadata.get("uniforms", [])
