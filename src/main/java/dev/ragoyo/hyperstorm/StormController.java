@@ -135,6 +135,7 @@ public final class StormController {
         tornadoWindZ = Math.sin(tornadoHeading);
         tornadoActive = true;
         damagedBlocks = 0;
+        StructuralDamageSimulator.clear();
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal(
             "[HyperStorm] Tornado started at EF" + tornadoEf + " with a moving track and damage field."
@@ -146,6 +147,7 @@ public final class StormController {
         tornadoActive = false;
         tornadoWorld = null;
         discardDebris();
+        StructuralDamageSimulator.clear();
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal("[HyperStorm] Tornado stopped."), true);
         return Command.SINGLE_SUCCESS;
@@ -181,7 +183,10 @@ public final class StormController {
         if (tornadoActive && tornadoWorld != null) {
             advanceTornado();
             updateDebris();
-            if (ticks % 10 == 0) applyTornadoDamage();
+            if (ticks % 10 == 0) {
+                applyTornadoDamage();
+                StructuralDamageSimulator.apply(tornadoWorld, tornadoCenter, tornadoEf, ticks);
+            }
         }
 
         // Ten updates per second keeps moving volumes and their debris visually smooth
@@ -313,7 +318,7 @@ public final class StormController {
         return path.contains("glass");
     }
 
-    private static void spawnDamageFragment(ServerWorld world, BlockPos source, BlockState state, double radialAngle) {
+    static void spawnDamageFragment(ServerWorld world, BlockPos source, BlockState state, double radialAngle) {
         // Bound entity count; discard the oldest visual fragment before adding another.
         if (debris.size() >= 96) {
             Debris oldest = debris.remove(0);

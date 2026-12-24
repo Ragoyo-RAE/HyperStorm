@@ -20,7 +20,7 @@ All commands require permission level 2 (operator/cheats enabled).
 - Tornado drift, lateral sway and debris orbit rate respond to selected EF intensity.
 - EF0–EF5 presets provide representative wind estimates and pressure-deficit values. These are gameplay parameters, not live meteorological measurements.
 - Pressure deficit feeds the rendered funnel profile and convective cloud forcing.
-- Tornado damage passes sweep a widening, irregular swath around the moving track, inspect only already-loaded chunks, and damage exposed timber, leaves, glass, wool, doors, fences, panes, stairs, slabs and other lightweight structural pieces according to intensity, height and block hardness. Broken blocks retain normal drops.
+- Tornado damage includes both an immediate wind-removal pass and a stateful structural-integrity simulation. Structural members accumulate repeated wind stress based on EF intensity, material resistance, height exposure and nearby support. Weakly supported members lose integrity faster; when a member fails, adjacent roof and wall members receive transferred load, allowing local progressive collapse instead of a single random block-removal event. The simulator scans only already-loaded chunks and bounds its tracked state.
 - Matching block-display fragments spawn from the exact states removed by the damage pass. Fragments are thrown outward and tangentially, then respond to vortex inflow, circulation, storm advection, gravity and core updraft. Their simulated motion includes approximate solid-block impacts, damped rebounds, terrain contact, angular spin, speed limits, chunk-boundary cleanup and a bounded lifetime. The debris population is capped.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
 - Ray-marched rain curtains with individual wind-slanted GPU rain streaks, depth clipping, branching cloud-to-ground lightning and animated terrain-height splash/ripple rings.
@@ -28,7 +28,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Known limitations
 
-The wind and pressure values are representative EF presets, not outputs from a physically coupled atmospheric solver. Structural damage is currently a probabilistic material-based removal pass rather than a progressive roof/wall stress-fracture model; it does not yet preserve a detailed damage-path record. Debris displays are visual fragments spawned from the exact block states removed, but they do not replace the original block drops or simulate full rigid-body collisions. Persistent puddles, wet-terrain materials, storm lifecycle evolution, in-game visual validation and performance profiling remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+The wind and pressure values are representative EF presets, not outputs from a physically coupled atmospheric solver. Structural collapse is a bounded, local integrity-and-support approximation rather than a full engineering solver; it does not yet preserve a detailed damage-path record or model whole-building load paths. Debris displays are visual fragments spawned from the exact block states removed, but they do not replace the original block drops or simulate full rigid-body collisions. Persistent puddles, wet-terrain materials, storm lifecycle evolution, in-game visual validation and performance profiling remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 
