@@ -160,6 +160,67 @@ float debrisDensity(vec3 p) {
     return clamp(orbit * ground * (gaps * .68 + smoothstep(.64, .88, spray) * .32), 0.0, 1.0);
 }
 
+
+float segmentDistance(vec3 point, vec3 start, vec3 finish) {
+    vec3 segment = finish - start;
+    float lengthSquared = max(dot(segment, segment), .0001);
+    float along = clamp(dot(point - start, segment) / lengthSquared, 0.0, 1.0);
+    return length(point - (start + segment * along));
+}
+
+// A short, branching electrical discharge embedded in the cloud volume.
+// The pulse envelope creates paired flashes rather than a continuously glowing line.
+float lightningPulse() {
+    float phase = mod(uTime + 37.0, 260.0);
+    float firstFlash = exp(-pow((phase - 188.0) * .16, 2.0));
+    float returnStroke = .62 * exp(-pow((phase - 192.5) * .20, 2.0));
+    return clamp(firstFlash + returnStroke, 0.0, 1.0);
+}
+
+float lightningEmission(vec3 p) {
+    float pulse = lightningPulse();
+    if (pulse < .002) return 0.0;
+
+    float timeWarp = uTime * .0018;
+    vec3 a = vec3(-.20, -.84, .10);
+    vec3 b = vec3(-.08 + .045 * sin(timeWarp * 2.0), -.40,
+        .06 + .035 * cos(timeWarp * 1.7));
+    vec3 c = vec3(.015 + .055 * sin(timeWarp * 1.3 + 1.0), .08,
+        -.025 + .04 * cos(timeWarp * 1.9));
+    vec3 d = vec3(-.045 + .06 * sin(timeWarp * 1.6 + 2.0), .48,
+        .035 + .045 * cos(timeWarp * 1.4));
+    vec3 e = vec3(.025, .88, -.04);
+
+    float distanceToBolt = min(
+        min(segmentDistance(p, a, b), segmentDistance(p, b, c)),
+        min(segmentDistance(p, c, d), segmentDistance(p, d, e))
+    );
+
+    // Four staggered forks split from the main channel and taper toward their tips.
+    for (int branch = 0; branch < 4; branch++) {
+        float index = float(branch);
+        float side = (branch == 0 || branch == 2) ? -1.0 : 1.0;
+        float branchY = -.54 + index * .34;
+        float branchX = -.13 + .055 * sin(branchY * 7.0 + timeWarp * 2.0);
+        float branchZ = .055 * cos(branchY * 5.0 + timeWarp);
+        vec3 forkStart = vec3(branchX, branchY, branchZ);
+        vec3 forkEnd = forkStart + vec3(
+            side * (.19 + .035 * sin(index * 3.1 + timeWarp)),
+            .12 + .025 * cos(index * 2.0),
+            side * (.10 + .035 * cos(index * 4.0 + timeWarp))
+        );
+        vec3 forkTip = forkEnd + vec3(
+            side * .105, -.095, side * .065
+        );
+        distanceToBolt = min(distanceToBolt, segmentDistance(p, forkStart, forkEnd));
+        distanceToBolt = min(distanceToBolt, segmentDistance(p, forkEnd, forkTip));
+    }
+
+    float hotCore = exp(-distanceToBolt * 190.0);
+    float blueHalo = exp(-distanceToBolt * 34.0);
+    return pulse * (hotCore * 1.0 + blueHalo * .16);
+}
+
 float fieldDensity(vec3 p) {
     if (uShape == 1) return tornadoDensity(p);
     if (uShape == 2) return rainWallDensity(p);
@@ -234,13 +295,19 @@ void main() {
             float heightLight = clamp(position.y * .38 + .64, .16, 1.0);
             float ambient = uShape == 0 ? .24 : (uShape == 2 ? .34 : .12);
             float phase = .72 + .28 * forwardScatter;
+            float cloudFlash = uShape == 0 ? lightningPulse() : 0.0;
             float shade = (ambient + shadow * .24 + rimLight * (uShape == 0 ? .18 : .07)
-                + forwardScatter * .08) * heightLight * phase;
+                + forwardScatter * .08 + cloudFlash * .72) * heightLight * phase;
 
             float extinction = uShape == 1 ? 3.7
                 : (uShape == 2 ? 1.25 : (uShape == 3 ? 2.5 : 2.15));
             float opacity = 1.0 - exp(-density * stepLength * extinction);
             accumulatedLight += transmittance * opacity * uColor.rgb * shade;
+            if (uShape == 0) {
+                float bolt = lightningEmission(position) * cloudDensity(position);
+                accumulatedLight += transmittance * vec3(.64, .78, 1.0)
+                    * bolt * stepLength * 5.5;
+            }
             transmittance *= 1.0 - opacity;
         }
         if (transmittance < .012) break;

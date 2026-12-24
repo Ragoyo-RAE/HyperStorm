@@ -21,6 +21,7 @@ All commands require permission level 2 (operator/cheats enabled).
 - Cloud advection and rain-curtain orientation driven by the synchronized wind direction rather than a hard-coded world axis.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
 - Ray-marched rain curtains and tornado/debris density fields.
+- Procedural branching in-cloud lightning filaments with brief paired blue-white flashes that illuminate the cloud volume.
 - Camera-basis-aware ray reconstruction and world-space volume intersection.
 - Adaptive sample budgets per volume type and temporally/pixel-jittered ray samples.
 - Orbiting block-display fragments around the tornado base.
@@ -28,7 +29,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Not implemented yet
 
-This is not a finished realistic weather simulation. The current precipitation curtains do not yet produce individual GPU rain streaks, ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Lightning, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, depth-buffer clipping and in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+This is not a finished realistic weather simulation. The current precipitation curtains do not yet produce individual GPU rain streaks, ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Ground-reaching lightning and physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, depth-buffer clipping and in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 
