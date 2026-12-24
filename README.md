@@ -18,6 +18,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 - Server-to-client storm state payloads with moving world positions and a normalized horizontal wind vector, sent at 10 Hz while active.
 - Server-authoritative supercell drift with a gently curving track; tornadoes travel downwind with a small lateral sway and carry their orbiting debris along the track.
+- Client-side interpolation smooths the 10 Hz server position snapshots; wind vectors are selected per player dimension so a storm in another dimension cannot steer the tornado view.
 - Cloud advection and rain-curtain orientation driven by the synchronized wind direction rather than a hard-coded world axis.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
 - Ray-marched rain curtains and tornado/debris density fields.

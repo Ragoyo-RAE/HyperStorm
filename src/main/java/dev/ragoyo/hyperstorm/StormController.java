@@ -228,16 +228,16 @@ public final class StormController {
     }
 
     private static void sync(MinecraftServer server) {
-        double syncWindX = stormActive ? windX : tornadoWindX;
-        double syncWindZ = stormActive ? windZ : tornadoWindZ;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             boolean playerStorm = stormActive && player.getServerWorld() == stormWorld;
             boolean playerTornado = tornadoActive && player.getServerWorld() == tornadoWorld;
+            double playerWindX = playerStorm ? windX : (playerTornado ? tornadoWindX : 1.0);
+            double playerWindZ = playerStorm ? windZ : (playerTornado ? tornadoWindZ : 0.0);
             ServerPlayNetworking.send(player, new StormStatePayload(
                 playerStorm, playerTornado,
                 stormCenter.x, stormCenter.y, stormCenter.z,
                 tornadoCenter.x, tornadoCenter.y, tornadoCenter.z,
-                (float) syncWindX, (float) syncWindZ, ticks
+                (float) playerWindX, (float) playerWindZ, ticks
             ));
         }
     }
