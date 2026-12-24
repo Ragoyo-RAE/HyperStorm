@@ -96,6 +96,7 @@ public final class StormVisualRenderer {
         set(shader, "uDensity", density);
         set(shader, "uDetail", detail);
         set(shader, "uWind", shape == 1 ? .65f : .42f);
+        set2(shader, "uWindDirection", ClientStormState.windX(), ClientStormState.windZ());
         set3(shader, "uCamera", (float) camera.x, (float) camera.y, (float) camera.z);
         set3(shader, "uCenter", (float) center.x, (float) center.y, (float) center.z);
         set3(shader, "uHalfSize", halfX, halfY, halfZ);
@@ -151,6 +152,11 @@ public final class StormVisualRenderer {
     private static void set(ShaderProgram shader, String name, int value) {
         GlUniform uniform = shader.getUniform(name);
         if (uniform != null) uniform.set(value);
+    }
+
+    private static void set2(ShaderProgram shader, String name, float x, float y) {
+        GlUniform uniform = shader.getUniform(name);
+        if (uniform != null) uniform.set(x, y);
     }
 
     private static void set3(ShaderProgram shader, String name, float x, float y, float z) {

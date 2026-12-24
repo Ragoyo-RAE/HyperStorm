@@ -16,7 +16,9 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Current implementation
 
-- Server-to-client storm state payloads, sent when state changes and periodically while active.
+- Server-to-client storm state payloads with moving world positions and a normalized horizontal wind vector, sent at 10 Hz while active.
+- Server-authoritative supercell drift with a gently curving track; tornadoes travel downwind with a small lateral sway and carry their orbiting debris along the track.
+- Cloud advection and rain-curtain orientation driven by the synchronized wind direction rather than a hard-coded world axis.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
 - Ray-marched rain curtains and tornado/debris density fields.
 - Camera-basis-aware ray reconstruction and world-space volume intersection.
@@ -26,7 +28,7 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Not implemented yet
 
-This is not a finished realistic weather simulation. The current precipitation curtains do not yet produce individual GPU rain streaks, ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Lightning, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation, depth-buffer clipping and in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+This is not a finished realistic weather simulation. The current precipitation curtains do not yet produce individual GPU rain streaks, ground splashes, puddles or wet-terrain materials. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Lightning, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, depth-buffer clipping and in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 

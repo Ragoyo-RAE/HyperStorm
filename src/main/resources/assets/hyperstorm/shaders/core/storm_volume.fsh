@@ -9,6 +9,7 @@ uniform int uStepCount;
 uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
+uniform vec2 uWindDirection;
 uniform vec4 uColor;
 uniform vec3 uCamera;
 uniform vec3 uCenter;
@@ -67,7 +68,8 @@ float fbm(vec3 p) {
 
 // Continuous, domain-warped cloud density: no stacked spheres or ellipsoid lobes.
 float cloudDensity(vec3 p) {
-    vec3 advected = p + vec3(uTime * .00075 * uWind, 0, -uTime * .00048 * uWind);
+    vec3 advected = p + vec3(uWindDirection.x, 0.0, uWindDirection.y)
+        * (uTime * .00075 * uWind);
     vec3 warp = vec3(
         fbm(advected * 2.9 + vec3(0, uTime * .0005, 0)),
         fbm(advected * 2.9 + vec3(7.1, 2.3, 4.7)),
@@ -135,7 +137,9 @@ float tornadoDensity(vec3 p) {
 }
 
 float rainWallDensity(vec3 p) {
-    float shear = p.x + .18 * sin(p.y * 4.5 + uTime * .0015 * uWind);
+    vec2 crossWind = vec2(-uWindDirection.y, uWindDirection.x);
+    float crosswindPosition = dot(p.xz, crossWind);
+    float shear = crosswindPosition + .18 * sin(p.y * 4.5 + uTime * .0015 * uWind);
     float curtain = exp(-pow(shear * 2.4, 2.0));
     float bands = .55 + .45 * fbm(vec3(p.x * 7.0, p.y * 3.0, p.z * 4.0 + uTime * .002));
     float streaks = hsNoise3(vec3(p.x * 26.0, p.y * 5.0, p.z * 15.0 + uTime * .004));
