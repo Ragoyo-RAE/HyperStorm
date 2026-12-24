@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.DisplayEntity.BlockDisplayEntity;
@@ -207,15 +208,14 @@ public final class StormController {
                 if (y < world.getBottomY() || y >= world.getTopY()) continue;
                 pos.set(x, y, z);
                 BlockState state = world.getBlockState(pos);
+                boolean glassLike = isGlassLike(state);
                 boolean vulnerable = state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.LOGS)
-                    || state.isIn(BlockTags.PLANKS) || state.isIn(BlockTags.WOOL)
-                    || state.isIn(BlockTags.GLASS) || state.isIn(BlockTags.GLASS_PANES);
+                    || state.isIn(BlockTags.PLANKS) || state.isIn(BlockTags.WOOL) || glassLike;
                 if (!vulnerable) continue;
                 float hardness = state.getHardness(world, pos);
                 if (hardness < 0 || hardness > 6.0f + tornadoEf * 1.8f) continue;
                 double heightFactor = dy <= 1 ? 1.0 : Math.max(0.28, 1.0 - dy * 0.075);
-                double materialFactor = state.isIn(BlockTags.LEAVES) ? 1.8
-                    : (state.isIn(BlockTags.GLASS) || state.isIn(BlockTags.GLASS_PANES) ? 1.45 : 1.0);
+                double materialFactor = state.isIn(BlockTags.LEAVES) ? 1.8 : (glassLike ? 1.45 : 1.0);
                 double localChance = Math.min(0.92, chance * heightFactor * materialFactor);
                 long hash = (long) x * 341873128712L ^ (long) y * 132897987541L
                     ^ (long) z * 42317861L ^ ticks * 0x9E3779B97F4A7C15L;
@@ -223,6 +223,16 @@ public final class StormController {
                 if (roll < localChance && world.breakBlock(pos, true)) damagedBlocks++;
             }
         }
+    }
+
+    /**
+     * 1.21.1 does not expose the newer GLASS/GLASS_PANES BlockTags constants.
+     * Resolve glass-like blocks by their registry path instead, which also covers
+     * stained/tinted glass and glass panes without depending on optional mod tags.
+     */
+    private static boolean isGlassLike(BlockState state) {
+        String path = Registries.BLOCK.getId(state.getBlock()).getPath();
+        return path.contains("glass");
     }
 
     private static void createDebris(ServerWorld world) {
