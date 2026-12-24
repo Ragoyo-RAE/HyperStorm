@@ -33,7 +33,7 @@ This is not a finished realistic weather simulation. The current precipitation c
 
 ## Build
 
-GitHub Actions builds with Java 21 and Gradle 8.11.1 on every push and pull request to `main`. Download the JAR from the Artifacts section of a successful workflow run.
+GitHub Actions builds with Java 21 and Gradle 8.11.1 on every push and pull request to `main`. Download the runtime JAR and its `SHA256SUMS` file from the Artifacts section of a successful workflow run. CI verifies the JAR contains the Fabric mod descriptor and the HyperStorm volume shader; the sources JAR is deliberately excluded from the installable artifact.
 
 For a local build, use Java 21 and Gradle 8.11.1, then run:
 

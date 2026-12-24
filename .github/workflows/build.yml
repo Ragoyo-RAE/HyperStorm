@@ -39,8 +39,33 @@ jobs:
         run: git diff --check HEAD^ HEAD
       - name: Build mod
         run: gradle build
-      - name: Upload mod JAR
+      - name: Verify distributable mod JAR
+        id: package
+        shell: bash
+        run: |
+          mapfile -t jars < <(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' -print | sort)
+          if [[ "${#jars[@]}" -ne 1 ]]; then
+            echo "Expected exactly one runtime mod JAR, found ${#jars[@]}."
+            printf '%s\n' "${jars[@]}"
+            exit 1
+          fi
+
+          mod_jar="${jars[0]}"
+          test -s "$mod_jar"
+          jar tf "$mod_jar" | grep -qx 'fabric.mod.json'
+          jar tf "$mod_jar" | grep -qx 'assets/hyperstorm/shaders/core/storm_volume.fsh'
+
+          mkdir -p build/distributions
+          sha256sum "$mod_jar" > build/distributions/SHA256SUMS
+          echo "jar_path=$mod_jar" >> "$GITHUB_OUTPUT"
+          echo "jar_name=$(basename "$mod_jar")" >> "$GITHUB_OUTPUT"
+          echo "Verified distributable: $(basename "$mod_jar")"
+      - name: Upload mod JAR and checksum
         uses: actions/upload-artifact@v4
         with:
           name: HyperStorm-${{ github.sha }}
-          path: build/libs/*.jar
+          path: |
+            ${{ steps.package.outputs.jar_path }}
+            build/distributions/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 9
