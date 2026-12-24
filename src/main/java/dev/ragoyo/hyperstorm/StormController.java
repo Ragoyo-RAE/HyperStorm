@@ -52,8 +52,10 @@ public final class StormController {
 
     private static final List<Debris> debris = new ArrayList<>();
 
+    // Fragments are spawned from the exact block state removed by the damage pass.
     private record Debris(
-        BlockDisplayEntity entity, double radius, double phase, double height, double speed
+        BlockDisplayEntity entity, double vx, double vy, double vz,
+        double spin, int age
     ) {}
 
     private StormController() {}
@@ -110,7 +112,6 @@ public final class StormController {
         tornadoWindZ = stormActive && stormWorld == tornadoWorld ? windZ : Math.sin(ticks * 0.013 + 0.73);
         tornadoActive = true;
         damagedBlocks = 0;
-        createDebris(tornadoWorld);
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal(
             "[HyperStorm] Tornado started at EF" + tornadoEf + " with a moving track and damage field."
@@ -193,34 +194,54 @@ public final class StormController {
     private static void applyTornadoDamage() {
         ServerWorld world = tornadoWorld;
         if (world == null) return;
-        int rays = 12 + tornadoEf * 4;
-        double chance = 0.055 + tornadoEf * 0.105;
+        int rays = 18 + tornadoEf * 5;
+        double chance = 0.035 + tornadoEf * 0.095;
         BlockPos.Mutable pos = new BlockPos.Mutable();
         for (int ray = 0; ray < rays; ray++) {
             double angle = Math.PI * 2.0 * ray / rays + ticks * (0.013 + tornadoEf * 0.0015);
-            double radius = 3.5 + ((ray * 7 + (int) (ticks / 10)) % 11);
+            // Irregular, widening damage swath rather than a perfect circular cut-out.
+            double radius = 3.0 + ((ray * 7 + (int) (ticks / 10)) % (9 + tornadoEf * 3));
             int x = (int) Math.floor(tornadoCenter.x + Math.cos(angle) * radius);
             int z = (int) Math.floor(tornadoCenter.z + Math.sin(angle) * radius);
             if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
             int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-            for (int dy = 0; dy < 9; dy++) {
+            for (int dy = 0; dy < 16; dy++) {
                 int y = surfaceY - 1 + dy;
                 if (y < world.getBottomY() || y >= world.getTopY()) continue;
                 pos.set(x, y, z);
                 BlockState state = world.getBlockState(pos);
+                String path = Registries.BLOCK.getId(state.getBlock()).getPath();
+                boolean leaves = state.isIn(BlockTags.LEAVES);
+                boolean timber = state.isIn(BlockTags.LOGS) || state.isIn(BlockTags.PLANKS);
+                boolean fabric = state.isIn(BlockTags.WOOL) || path.contains("carpet");
                 boolean glassLike = isGlassLike(state);
-                boolean vulnerable = state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.LOGS)
-                    || state.isIn(BlockTags.PLANKS) || state.isIn(BlockTags.WOOL) || glassLike;
-                if (!vulnerable) continue;
+                boolean lightStructure = path.contains("fence") || path.contains("gate")
+                    || path.contains("door") || path.contains("trapdoor")
+                    || path.contains("sign") || path.contains("banner")
+                    || path.contains("scaffolding");
+                boolean roofOrWall = path.contains("slab") || path.contains("stairs")
+                    || path.contains("wall") || path.contains("pane");
+                if (!(leaves || timber || fabric || glassLike || lightStructure || roofOrWall)) continue;
                 float hardness = state.getHardness(world, pos);
-                if (hardness < 0 || hardness > 6.0f + tornadoEf * 1.8f) continue;
-                double heightFactor = dy <= 1 ? 1.0 : Math.max(0.28, 1.0 - dy * 0.075);
-                double materialFactor = state.isIn(BlockTags.LEAVES) ? 1.8 : (glassLike ? 1.45 : 1.0);
-                double localChance = Math.min(0.92, chance * heightFactor * materialFactor);
+                if (hardness < 0 || hardness > 2.5f + tornadoEf * 2.2f) continue;
+                double heightFactor = dy <= 2 ? 1.0 : Math.max(0.18, 1.0 - dy * 0.052);
+                double materialFactor = leaves ? 1.65 : glassLike ? 1.8
+                    : fabric ? 1.5 : lightStructure ? 1.35 : roofOrWall ? 0.82 : 1.0;
+                double hardnessFactor = 1.0 / (1.0 + Math.max(0.0, hardness) * 0.22);
+                double localChance = Math.min(0.88,
+                    chance * heightFactor * materialFactor * hardnessFactor);
                 long hash = (long) x * 341873128712L ^ (long) y * 132897987541L
                     ^ (long) z * 42317861L ^ ticks * 0x9E3779B97F4A7C15L;
                 double roll = ((hash >>> 11) & 0x1FFFFF) / (double) 0x200000;
-                if (roll < localChance && world.breakBlock(pos, true)) damagedBlocks++;
+                if (roll < localChance) {
+                    BlockState brokenState = state;
+                    if (world.breakBlock(pos, true)) {
+                        damagedBlocks++;
+                        if (((hash >>> 29) & 3L) != 0L) {
+                            spawnDamageFragment(world, pos, brokenState, angle);
+                        }
+                    }
+                }
             }
         }
     }
@@ -235,61 +256,60 @@ public final class StormController {
         return path.contains("glass");
     }
 
-    private static void createDebris(ServerWorld world) {
-        BlockState[] states = {
-            Blocks.OAK_LOG.getDefaultState(), Blocks.OAK_LEAVES.getDefaultState(),
-            Blocks.OAK_LEAVES.getDefaultState(), Blocks.OAK_LEAVES.getDefaultState(),
-            Blocks.SPRUCE_LOG.getDefaultState(), Blocks.SPRUCE_LEAVES.getDefaultState(),
-            Blocks.SPRUCE_LEAVES.getDefaultState(), Blocks.SPRUCE_LEAVES.getDefaultState(),
-            Blocks.BIRCH_LOG.getDefaultState(), Blocks.BIRCH_LEAVES.getDefaultState(),
-            Blocks.BIRCH_LEAVES.getDefaultState(), Blocks.BIRCH_LEAVES.getDefaultState(),
-            Blocks.COBBLESTONE.getDefaultState(), Blocks.MOSS_BLOCK.getDefaultState(),
-            Blocks.DIRT.getDefaultState(), Blocks.GRAVEL.getDefaultState(),
-            Blocks.OAK_PLANKS.getDefaultState(), Blocks.SPRUCE_PLANKS.getDefaultState(),
-            Blocks.STONE.getDefaultState(), Blocks.COARSE_DIRT.getDefaultState()
-        };
-
-        for (int index = 0; index < states.length; index++) {
-            BlockDisplayEntity display = EntityType.BLOCK_DISPLAY.create(world);
-            if (display == null) continue;
-
-            NbtCompound nbt = new NbtCompound();
-            nbt.put("block_state", NbtHelper.fromBlockState(states[index]));
-            display.readNbt(nbt);
-            display.setNoGravity(true);
-            display.setInvulnerable(true);
-            display.setSilent(true);
-            display.addCommandTag("hyperstorm_debris");
-
-            double phase = Math.PI * 2.0 * index / states.length;
-            double radius = 2.8 + (index % 5) * 1.15;
-            double height = 0.8 + (index % 6) * 0.7;
-            double speed = (0.018 + (index % 4) * 0.002) * (1.0 + tornadoEf * 0.13);
-            display.setPosition(
-                tornadoCenter.x + Math.cos(phase) * radius,
-                tornadoCenter.y + height,
-                tornadoCenter.z + Math.sin(phase) * radius
-            );
-            if (world.spawnEntity(display)) {
-                debris.add(new Debris(display, radius, phase, height, speed));
-            }
+    private static void spawnDamageFragment(ServerWorld world, BlockPos source, BlockState state, double radialAngle) {
+        if (debris.size() >= 72) {
+            Debris oldest = debris.remove(0);
+            if (!oldest.entity().isRemoved()) oldest.entity().discard();
         }
+        BlockDisplayEntity display = EntityType.BLOCK_DISPLAY.create(world);
+        if (display == null) return;
+        NbtCompound nbt = new NbtCompound();
+        nbt.put("block_state", NbtHelper.fromBlockState(state));
+        display.readNbt(nbt);
+        display.setNoGravity(true);
+        display.setInvulnerable(true);
+        display.setSilent(true);
+        display.addCommandTag("hyperstorm_debris");
+        display.setPosition(source.getX() + 0.5, source.getY() + 0.5, source.getZ() + 0.5);
+
+        double outward = 0.055 + tornadoEf * 0.018;
+        double tangent = 0.075 + tornadoEf * 0.022;
+        double vx = Math.cos(radialAngle) * outward - tornadoWindZ * tangent;
+        double vz = Math.sin(radialAngle) * outward + tornadoWindX * tangent;
+        double vy = 0.10 + tornadoEf * 0.055 + ((source.getY() * 31L + ticks) & 7L) * 0.012;
+        double spin = (0.12 + tornadoEf * 0.045) * (((source.getX() ^ source.getZ()) & 1) == 0 ? 1 : -1);
+        if (world.spawnEntity(display)) debris.add(new Debris(display, vx, vy, vz, spin, 0));
     }
 
     private static void updateDebris() {
-        for (Debris fragment : debris) {
-            if (fragment.entity().isRemoved()) continue;
-
-            double angle = fragment.phase() + ticks * fragment.speed();
-            double radius = fragment.radius() + Math.sin(ticks * 0.035 + fragment.phase()) * (0.45 + tornadoEf * 0.04);
-            double height = tornadoCenter.y + fragment.height()
-                + Math.sin(ticks * 0.055 + fragment.phase() * 2.0) * (0.55 + tornadoEf * 0.08);
-            fragment.entity().setPosition(
-                tornadoCenter.x + Math.cos(angle) * radius,
-                height,
-                tornadoCenter.z + Math.sin(angle) * radius
-            );
-            fragment.entity().setYaw((float) Math.toDegrees(angle));
+        for (int index = debris.size() - 1; index >= 0; index--) {
+            Debris fragment = debris.get(index);
+            BlockDisplayEntity entity = fragment.entity();
+            if (entity.isRemoved() || fragment.age() >= 100) {
+                if (!entity.isRemoved()) entity.discard();
+                debris.remove(index);
+                continue;
+            }
+            double windPush = 0.0015 + tornadoEf * 0.00065;
+            double vx = fragment.vx() * 0.985 + tornadoWindX * windPush;
+            double vz = fragment.vz() * 0.985 + tornadoWindZ * windPush;
+            double vy = fragment.vy() - 0.012;
+            double x = entity.getX() + vx;
+            double y = entity.getY() + vy;
+            double z = entity.getZ() + vz;
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            if (entity.getWorld().isChunkLoaded(bx >> 4, bz >> 4)) {
+                int ground = tornadoWorld.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz);
+                if (y <= ground + 0.05) {
+                    y = ground + 0.05;
+                    vy = Math.abs(vy) * 0.22;
+                    vx *= 0.72;
+                    vz *= 0.72;
+                }
+            }
+            entity.setPosition(x, y, z);
+            entity.setYaw(entity.getYaw() + (float) Math.toDegrees(fragment.spin()));
+            debris.set(index, new Debris(entity, vx, vy, vz, fragment.spin() * 0.992, fragment.age() + 1));
         }
     }
 
