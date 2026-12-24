@@ -9,7 +9,7 @@
   {"name":"uDensity","type":"float","count":1,"values":[1]},
   {"name":"uDetail","type":"float","count":1,"values":[1]},
   {"name":"uWind","type":"float","count":1,"values":[1]},
-  {"name":"uColor","type":"float4","count":4,"values":[.72,.75,.8,1]},
+  {"name":"uColor","type":"float4","count":4,"values":[0.72,0.75,0.8,1.0]},
   {"name":"uCamera","type":"float3","count":3,"values":[0,0,0]},
   {"name":"uCenter","type":"float3","count":3,"values":[0,0,0]},
   {"name":"uHalfSize","type":"float3","count":3,"values":[1,1,1]}

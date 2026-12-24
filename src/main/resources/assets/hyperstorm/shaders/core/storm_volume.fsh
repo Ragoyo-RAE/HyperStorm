@@ -89,7 +89,10 @@ float lightTransmittance(vec3 p,vec3 l){
  return exp(-optical*(uShape==0?.34:.20));
 }
 bool boxHit(vec3 o,vec3 d,out float nearT,out float farT){
- vec3 sd=sign(d)*max(abs(d),vec3(.00001)),a=(-vec3(1)-o)/sd,b=(vec3(1)-o)/sd;
+ vec3 sd=vec3(d.x<0.0?-max(abs(d.x),.00001):max(abs(d.x),.00001),
+              d.y<0.0?-max(abs(d.y),.00001):max(abs(d.y),.00001),
+              d.z<0.0?-max(abs(d.z),.00001):max(abs(d.z),.00001));
+ vec3 a=(-vec3(1)-o)/sd,b=(vec3(1)-o)/sd;
  vec3 lo=min(a,b),hi=max(a,b);
  nearT=max(max(max(lo.x,lo.y),lo.z),0);farT=min(min(hi.x,hi.y),hi.z);
  return farT>nearT;

@@ -22,6 +22,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Install GLSL validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools
+      - name: Validate shader resources
+        run: |
+          python -m json.tool src/main/resources/assets/hyperstorm/shaders/core/storm_volume.json > /dev/null
+          glslangValidator -S vert src/main/resources/assets/hyperstorm/shaders/core/storm_volume.vsh
+          glslangValidator -S frag src/main/resources/assets/hyperstorm/shaders/core/storm_volume.fsh
       - name: Build mod
         run: gradle build
       - name: Upload mod JAR
