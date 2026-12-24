@@ -1,16 +1,12 @@
 package dev.ragoyo.hyperstorm.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
 
-/**
- * Registers HyperStorm's ray-marched volume shader.
- *
- * The shader is the GPU-side density renderer foundation for the next
- * rendering pass. It does not spawn vanilla weather particles.
- */
+/** Loads the custom GPU ray-marching shader used by HyperStorm's volume pass. */
 public final class VolumetricShader {
     public static final Identifier ID = Identifier.of("hyperstorm", "storm_volume");
     private static ShaderProgram program;
@@ -25,5 +21,11 @@ public final class VolumetricShader {
 
     public static ShaderProgram get() {
         return program;
+    }
+
+    public static void bind() {
+        if (program != null) {
+            RenderSystem.setShader(() -> program);
+        }
     }
 }
