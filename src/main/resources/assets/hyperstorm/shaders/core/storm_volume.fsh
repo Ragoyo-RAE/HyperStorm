@@ -1,239 +1,123 @@
 #version 150
-
-in vec2 volumeUv;
+in vec3 worldPosition;
 in vec4 vertexColor;
-
 uniform float uTime;
 uniform int uShape;
 uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
 uniform vec4 uColor;
-
+uniform vec3 uCamera;
+uniform vec3 uCenter;
+uniform vec3 uHalfSize;
 out vec4 fragColor;
 
-float hash31(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
+float hash31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float noise3(vec3 p){
+ vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+ float a=hash31(i),b=hash31(i+vec3(1,0,0)),c=hash31(i+vec3(0,1,0)),d=hash31(i+vec3(1,1,0));
+ float e=hash31(i+vec3(0,0,1)),f1=hash31(i+vec3(1,0,1)),g=hash31(i+vec3(0,1,1)),h=hash31(i+vec3(1,1,1));
+ return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),mix(mix(e,f1,f.x),mix(g,h,f.x),f.y),f.z);
+}
+float fbm(vec3 p){
+ float sum=0.0,amp=.52,total=0.0;
+ mat3 rot=mat3(0,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+ for(int i=0;i<6;i++){sum+=noise3(p)*amp;total+=amp;p=rot*p*2.02+vec3(13.1,7.7,3.4);amp*=.48;}
+ return sum/total;
 }
 
-float noise3(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float n000 = hash31(i);
-    float n100 = hash31(i + vec3(1,0,0));
-    float n010 = hash31(i + vec3(0,1,0));
-    float n110 = hash31(i + vec3(1,1,0));
-    float n001 = hash31(i + vec3(0,0,1));
-    float n101 = hash31(i + vec3(1,0,1));
-    float n011 = hash31(i + vec3(0,1,1));
-    float n111 = hash31(i + vec3(1,1,1));
-    return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),
-               mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);
+// A continuous turbulent density field: no cloud meshes, spheres or ellipsoid lobes.
+float cloudDensity(vec3 p){
+ vec3 q=p+vec3(uTime*.00075*uWind,0,-uTime*.00048*uWind);
+ vec3 warp=vec3(fbm(q*2.9+vec3(0,uTime*.0005,0)),fbm(q*2.9+vec3(7.1,2.3,4.7)),fbm(q*2.9+vec3(3.4,8.2,1.6)))-.5;
+ vec3 v=q+warp*.42*uDetail;
+ float macro=fbm(v*3.5),billow=fbm(v*7.8+vec3(0,uTime*.0007,0));
+ float medium=fbm(v*16.0-vec3(uTime*.001,0,0)),fine=noise3(v*34.0),wisps=noise3(v*61.0+warp*2.0);
+ float width=1.0-smoothstep(.78,1.18,abs(q.x+.10*sin(q.z*2.8)));
+ float depth=1.0-smoothstep(.70,1.12,abs(q.z));
+ float base=smoothstep(-.94,-.60,q.y),top=1.0-smoothstep(.82,1.02,q.y);
+ float envelope=width*depth*base*top;
+ float updraft=exp(-dot(q.xz-vec2(-.16,.02),q.xz-vec2(-.16,.02))*2.0)*smoothstep(-.55,.18,q.y);
+ float overshoot=exp(-pow((q.y-.72)*3.5,2.0))*exp(-dot(q.xz,q.xz)*2.5);
+ float shelf=exp(-pow((q.y+.50)*3.2,2.0))*(1.0-smoothstep(.62,1.0,abs(q.x)));
+ float convective=updraft*.075+overshoot*.055+shelf*.065;
+ float field=macro*.43+billow*.34+medium*.15+fine*.055+wisps*.025;
+ float body=smoothstep(.505-convective,.665-convective,field);
+ float edge=smoothstep(.18,.72,fine*.62+wisps*.38);
+ return clamp(body*envelope*(.76+edge*.24),0,1);
 }
-
-float fbm(vec3 p) {
-    float sum = 0.0;
-    float amplitude = 0.52;
-    mat3 turn = mat3(0.00,0.80,0.60,-0.80,0.36,-0.48,-0.60,-0.48,0.64);
-    for (int i = 0; i < 5; i++) {
-        sum += noise3(p) * amplitude;
-        p = turn * p * 2.02 + vec3(13.1, 7.7, 3.4);
-        amplitude *= 0.48;
-    }
-    return sum;
+float tornadoProfile(float h){return mix(.085,.39,pow(clamp(h,0,1),.78))+.035*exp(-pow((h-.30)*8,2))+.075*exp(-pow((h-.86)*5,2));}
+float tornadoDensity(vec3 p){
+ float h=clamp((p.y+1)*.5,0,1),angle=atan(p.z,p.x),radius=length(p.xz);
+ float spin=angle*2.7-h*22+uTime*.0042*uWind;
+ vec3 sc=vec3(cos(spin)*2.7,h*9,sin(spin)*2.7);
+ float turb=fbm(sc+vec3(uTime*.0007,0,0)),fine=noise3(sc*3.4-vec3(0,uTime*.0015,0));
+ float outerR=tornadoProfile(h)*(1+.09*sin(angle*8+h*31-uTime*.004))+(turb-.5)*.11+(fine-.5)*.03;
+ float innerR=max(.012,outerR*(.18+.08*turb));
+ float sheath=(1-smoothstep(outerR-.065,outerR+.045,radius))*smoothstep(innerR-.025,innerR+.045,radius);
+ float streamer=.76+.24*sin(spin*2+turb*8);
+ float filament=smoothstep(.18,.82,fbm(vec3(cos(angle*3)*3,h*13,sin(angle*3)*3)+uTime*.0006));
+ float fade=smoothstep(.012,.16,h)*(1-smoothstep(.92,1,h));
+ float dust=(1-smoothstep(0,.38,h))*(1-smoothstep(0,.82,radius))*smoothstep(.28,.68,fbm(vec3(p.x*7,h*10,p.z*7)))*.44;
+ return clamp((sheath*streamer*(.70+filament*.30)+dust)*fade*uDetail,0,1);
 }
-
-// Continuous 3D noise volume: no ellipsoids, spheres, or primitive cloud lobes.
-float cloudDensity(vec3 p) {
-    vec3 drift = vec3(uTime * 0.0017 * uWind, 0.0, -uTime * 0.0011 * uWind);
-    vec3 q = p + drift;
-
-    // Domain warping creates rolling, turbulent convective billows.
-    vec3 warp = vec3(
-        fbm(q * 2.7 + vec3(0.0, uTime * 0.0015, 0.0)),
-        fbm(q * 2.7 + vec3(7.1, 2.3, 4.7)),
-        fbm(q * 2.7 + vec3(3.4, 8.2, 1.6))
-    ) - 0.5;
-    vec3 v = q + warp * 0.34 * uDetail;
-
-    float broad = fbm(v * 3.8 + vec3(0.0, uTime * 0.0018, 0.0));
-    float billows = fbm(v * 7.2 - vec3(uTime * 0.0025, 0.0, 0.0));
-    float medium = fbm(v * 15.0 + vec3(0.0, 0.0, uTime * 0.004));
-    float fine = noise3(v * 31.0);
-    float cellular = noise3(v * 58.9 + warp * 2.0);
-
-    // The envelope bounds the weather volume; the cloud itself comes entirely from noise.
-    float stormWidth = 1.0 - smoothstep(0.82, 1.20, abs(q.x));
-    float stormDepth = 1.0 - smoothstep(0.68, 1.08, abs(q.z));
-    float anvilHeight = smoothstep(-0.78, -0.40, q.y)
-                      * (1.0 - smoothstep(0.78, 1.08, q.y));
-    float envelope = stormWidth * stormDepth * anvilHeight;
-
-    // Local density variations distinguish the updraft, overshooting top and shelf inflow.
-    float updraftCore = exp(-dot(q.xz - vec2(-0.10, 0.0),
-                                 q.xz - vec2(-0.10, 0.0)) * 2.1)
-                       * smoothstep(-0.45, 0.12, q.y);
-    float overshootRegion = exp(-pow((q.y - 0.68) * 3.2, 2.0))
-                          * exp(-dot(q.xz, q.xz) * 3.0);
-    float shelfRegion = exp(-pow((q.y + 0.48) * 4.0, 2.0))
-                      * (1.0 - smoothstep(0.55, 1.0, abs(q.x)))
-                      * (1.0 - smoothstep(0.55, 0.95, abs(q.z)));
-    float convectiveBoost = updraftCore * 0.16 + overshootRegion * 0.10
-                          + shelfRegion * 0.11;
-
-    float erosion = (broad - 0.48) * 0.34
-                  + (billows - 0.48) * 0.24
-                  + (medium - 0.5) * 0.12
-                  + (fine - 0.5) * 0.055
-                  + (cellular - 0.5) * 0.035;
-    float rawDensity = 0.48 + erosion + convectiveBoost;
-    return clamp(smoothstep(0.49, 0.68, rawDensity) * envelope * uDetail, 0.0, 1.0);
+float rainWallDensity(vec3 p){
+ float shear=p.x+.18*sin(p.y*4.5+uTime*.0015*uWind);
+ float curtain=exp(-pow(shear*2.4,2));
+ float bands=.55+.45*fbm(vec3(p.x*7,p.y*3,p.z*4+uTime*.002));
+ float streaks=noise3(vec3(p.x*26,p.y*5,p.z*15+uTime*.004));
+ float vertical=smoothstep(-1,-.78,p.y)*(1-smoothstep(.76,1,p.y));
+ return clamp(curtain*bands*smoothstep(.20,.68,streaks)*vertical*.82,0,1);
 }
-
-float tornadoProfile(float h) {
-    // Wide condensation funnel under the cloud base, narrowing toward ground.
-    float main = mix(0.105, 0.43, pow(clamp(h, 0.0, 1.0), 0.78));
-    float neck = 0.035 * exp(-pow((h - 0.30) * 8.0, 2.0));
-    float upperBulge = 0.075 * exp(-pow((h - 0.86) * 5.0, 2.0));
-    return main + neck + upperBulge;
+float debrisDensity(vec3 p){
+ float radius=length(p.xz),angle=atan(p.z,p.x)-uTime*.0048*uWind;
+ float ring=.50+.075*sin(angle*5+uTime*.001);
+ float orbit=exp(-pow((radius-ring)*3,2));
+ float dust=fbm(vec3(p.x*5,p.y*3,p.z*5)+vec3(uTime*.0009,0,-uTime*.001));
+ float ground=exp(-pow((p.y+.12)*2,2));
+ float gaps=smoothstep(.26,.72,dust),spray=noise3(p*18+vec3(0,uTime*.001,0));
+ return clamp(orbit*ground*(gaps*.68+smoothstep(.64,.88,spray)*.32),0,1);
 }
-
-float tornadoDensity(vec3 p) {
-    float h = clamp((p.y + 1.0) * 0.5, 0.0, 1.0);
-    float angle = atan(p.z, p.x);
-    float radius = length(p.xz);
-
-    float rotation = angle * 2.7 - h * 22.0 + uTime * 0.0045 * uWind;
-    vec3 spiralCoord = vec3(cos(rotation) * 2.7, h * 9.0,
-                            sin(rotation) * 2.7);
-    float turbulent = fbm(spiralCoord + vec3(uTime * 0.003, 0.0, 0.0));
-    float fineTurbulence = noise3(spiralCoord * 3.4 - vec3(0.0, uTime * 0.008, 0.0));
-    float radiusWobble = (turbulent - 0.48) * 0.115
-                       + (fineTurbulence - 0.5) * 0.035;
-    float radiusBand = 1.0 + 0.10 * sin(angle * 8.0 + h * 31.0 - uTime * 0.006);
-    float outerRadius = tornadoProfile(h) * radiusBand + radiusWobble;
-    float innerRadius = max(0.015, outerRadius * (0.18 + 0.08 * turbulent));
-
-    // Dense, ragged condensation sheath with a less opaque central cavity.
-    float outer = 1.0 - smoothstep(outerRadius - 0.075, outerRadius + 0.045, radius);
-    float inner = smoothstep(innerRadius - 0.025, innerRadius + 0.045, radius);
-    float sheath = outer * inner;
-
-    // Ragged streamers and spiral bands break up the otherwise smooth cone.
-    float streamer = 0.78 + 0.22 * sin(rotation * 2.0 + turbulent * 8.0);
-    float filament = smoothstep(0.20, 0.82,
-        fbm(vec3(cos(angle * 3.0) * 3.0, h * 13.0,
-                 sin(angle * 3.0) * 3.0) + uTime * 0.002));
-    float verticalFade = smoothstep(0.015, 0.18, h)
-                       * (1.0 - smoothstep(0.91, 1.0, h));
-    float groundDust = (1.0 - smoothstep(0.0, 0.34, h))
-                     * (1.0 - smoothstep(0.0, 0.78, radius));
-    float dustNoise = fbm(vec3(p.x * 7.0, h * 10.0, p.z * 7.0)
-                          + vec3(uTime * 0.004, 0.0, -uTime * 0.003));
-    float dust = groundDust * smoothstep(0.30, 0.68, dustNoise) * 0.42;
-    return clamp((sheath * streamer * (0.72 + filament * 0.28) + dust)
-                 * verticalFade * uDetail, 0.0, 1.0);
+float fieldDensity(vec3 p){if(uShape==1)return tornadoDensity(p);if(uShape==2)return rainWallDensity(p);if(uShape==3)return debrisDensity(p);return cloudDensity(p);}
+vec3 normalAt(vec3 p){
+ const float e=.012;
+ return normalize(-vec3(fieldDensity(p+vec3(e,0,0))-fieldDensity(p-vec3(e,0,0)),fieldDensity(p+vec3(0,e,0))-fieldDensity(p-vec3(0,e,0)),fieldDensity(p+vec3(0,0,e))-fieldDensity(p-vec3(0,0,e)))+vec3(.00001));
 }
-
-float rainWallDensity(vec3 p) {
-    // Narrow, vertically stretched precipitation shafts with wind-sheared edges.
-    float shear = p.x + 0.22 * sin(p.y * 4.2 + uTime * 0.003 * uWind);
-    float curtain = exp(-pow(shear * 2.7, 2.0));
-    float bands = 0.58 + 0.42 * fbm(vec3(p.x * 8.0, p.y * 2.8,
-                                         p.z * 4.0 + uTime * 0.004));
-    float streaks = noise3(vec3(p.x * 24.0, p.y * 5.0,
-                                 p.z * 13.0 + uTime * 0.008));
-    float vertical = smoothstep(-0.98, -0.72, p.y)
-                   * (1.0 - smoothstep(0.72, 0.98, p.y));
-    float depth = 1.0 - smoothstep(0.35, 1.0, abs(p.z));
-    return clamp(curtain * bands * smoothstep(0.28, 0.72, streaks)
-                 * vertical * depth * 0.78, 0.0, 1.0);
+float lightTransmittance(vec3 p,vec3 l){
+ float optical=0;
+ for(int i=1;i<=5;i++) optical+=fieldDensity(p+l*(float(i)*.065));
+ return exp(-optical*(uShape==0?.34:.20));
 }
-
-float debrisDensity(vec3 p) {
-    // Dust/spray cloud surrounding the circulation near ground level.
-    float radius = length(p.xz);
-    float orbitAngle = atan(p.z, p.x);
-    float slowOrbit = orbitAngle - uTime * 0.0045 * uWind;
-    float radialBand = exp(-pow((radius - (0.48 + 0.08 *
-                           sin(slowOrbit * 5.0 + uTime * 0.001))) * 3.2, 2.0));
-    float dust = fbm(vec3(p.x * 5.0, p.y * 3.2,
-                          p.z * 5.0) + vec3(uTime * 0.002, 0.0,
-                                            -uTime * 0.0025));
-    float lowCloud = exp(-pow((p.y + 0.12) * 2.0, 2.0));
-    float fragments = noise3(floor(p * vec3(15.0, 10.0, 15.0)) * 0.73);
-    float chunkyDebris = smoothstep(0.66, 0.88, fragments)
-                       * radialBand * lowCloud;
-    float raggedDust = smoothstep(0.34, 0.66, dust)
-                     * radialBand * lowCloud * 0.72;
-    // Thin, irregular vertical streaks evoke uprooted vegetation in the debris veil.
-    float treeLike = smoothstep(0.72, 0.94,
-        noise3(vec3(floor(p.x * 19.0), p.y * 3.0,
-                    floor(p.z * 19.0)) + vec3(0.0, uTime * 0.001, 0.0)))
-        * exp(-pow((radius - 0.58) * 5.0, 2.0))
-        * (1.0 - smoothstep(0.35, 0.92, abs(p.y)));
-    return clamp(max(raggedDust, chunkyDebris * 0.82) + treeLike * 0.28, 0.0, 1.0);
+bool boxHit(vec3 o,vec3 d,out float nearT,out float farT){
+ vec3 sd=sign(d)*max(abs(d),vec3(.00001)),a=(-vec3(1)-o)/sd,b=(vec3(1)-o)/sd;
+ vec3 lo=min(a,b),hi=max(a,b);
+ nearT=max(max(max(lo.x,lo.y),lo.z),0);farT=min(min(hi.x,hi.y),hi.z);
+ return farT>nearT;
 }
-
-float fieldDensity(vec3 p) {
-    if (uShape == 1) return tornadoDensity(p);
-    if (uShape == 2) return rainWallDensity(p);
-    if (uShape == 3) return debrisDensity(p);
-    return cloudDensity(p);
-}
-
-vec3 estimateNormal(vec3 p, float centerDensity) {
-    const float e = 0.018;
-    vec3 gradient = vec3(
-        fieldDensity(p + vec3(e,0,0)) - fieldDensity(p - vec3(e,0,0)),
-        fieldDensity(p + vec3(0,e,0)) - fieldDensity(p - vec3(0,e,0)),
-        fieldDensity(p + vec3(0,0,e)) - fieldDensity(p - vec3(0,0,e))
-    );
-    return normalize(-gradient + vec3(0.0001));
-}
-
-void main() {
-    vec2 centered = volumeUv * 2.0 - 1.0;
-    // Each screen pixel traces through a bounded local 3D volume.
-    vec3 rayOrigin = vec3(centered, -1.18);
-    vec3 rayDirection = vec3(0.0, 0.0, 1.0);
-    const int STEPS = 64;
-    float stepLength = 2.36 / float(STEPS);
-    float transmittance = 1.0;
-    vec3 radiance = vec3(0.0);
-    vec3 lightDirection = normalize(vec3(-0.42, 0.72, -0.54));
-
-    for (int i = 0; i < STEPS; i++) {
-        vec3 p = rayOrigin + rayDirection * ((float(i) + 0.5) * stepLength);
-        float density = fieldDensity(p) * uDensity;
-        if (density > 0.012) {
-            vec3 normal = estimateNormal(p, density);
-            float diffuse = max(dot(normal, lightDirection), 0.0);
-            float rim = pow(1.0 - abs(dot(normal, -rayDirection)), 2.0);
-            float heightLight = clamp(p.y * 0.42 + 0.62, 0.18, 1.0);
-            float selfShadow = 0.78 + 0.22 * diffuse;
-            float silverLining = rim * (uShape == 0 ? 0.30 : (uShape == 1 ? 0.10 : 0.03));
-            float shade = (uShape == 2 ? 0.62 : (uShape == 3 ? 0.34 : 0.42)) + diffuse * 0.30;\n            shade *= heightLight * selfShadow
-                        + silverLining;
-            vec3 sampleLight = uColor.rgb * shade;
-
-            float extinction = uShape == 1 ? 3.8 : (uShape == 2 ? 1.15 : (uShape == 3 ? 2.8 : 2.35));
-            float opacity = 1.0 - exp(-density * stepLength * extinction);
-            radiance += transmittance * opacity * sampleLight;
-            transmittance *= 1.0 - opacity;
-        }
-        if (transmittance < 0.018) break;
-    }
-
-    float alpha = 1.0 - transmittance;
-    if (uShape == 1) {
-        vec2 ground = centered;
-        float dustHaze = exp(-abs(ground.y + 0.88) * 9.0)
-                       * (1.0 - smoothstep(0.20, 0.95, abs(ground.x)));
-        radiance += vec3(0.30, 0.31, 0.32) * dustHaze * alpha * 0.10;
-    }
-    fragColor = vec4(radiance * vertexColor.rgb, alpha * uColor.a * vertexColor.a);
+void main(){
+ // Perspective rays intersect a world-aligned 3D volume, not a camera-facing billboard.
+ vec3 origin=(uCamera-uCenter)/uHalfSize;
+ vec3 surface=(worldPosition-uCenter)/uHalfSize;
+ vec3 direction=normalize(surface-origin);
+ float nearT,farT;if(!boxHit(origin,direction,nearT,farT))discard;
+ float stepLength=(farT-nearT)/80.0,trans=1.0;vec3 light=vec3(0);
+ vec3 sun=normalize(vec3(-.42,.72,-.54));
+ for(int i=0;i<80;i++){
+  vec3 p=origin+direction*(nearT+(float(i)+.5)*stepLength);
+  float density=fieldDensity(p)*uDensity;
+  if(density>.008){
+   vec3 n=normalAt(p);float diffuse=max(dot(n,sun),0);
+   float rim=pow(1-abs(dot(n,-direction)),2);
+   float shadow=lightTransmittance(p,sun);
+   float height=clamp(p.y*.38+.64,.16,1);
+   float phase=.72+.28*pow(max(dot(direction,-sun),0),2);
+   float ambient=uShape==0?.24:(uShape==2?.34:.12);
+   float shade=(ambient+diffuse*.32+rim*(uShape==0?.32:.08))*height*(.58+shadow*.42)*phase;
+   float extinction=uShape==1?3.7:(uShape==2?1.25:(uShape==3?2.5:2.15));
+   float opacity=1-exp(-density*stepLength*extinction);
+   light+=trans*opacity*uColor.rgb*shade;trans*=1-opacity;
+  }
+  if(trans<.012)break;
+ }
+ float alpha=1-trans;fragColor=vec4(light*vertexColor.rgb,alpha*uColor.a*vertexColor.a);
 }

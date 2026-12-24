@@ -1,16 +1,17 @@
 {
-  "vertex": "hyperstorm:storm_volume",
-  "fragment": "hyperstorm:storm_volume",
-  "samplers": [],
-  "attributes": ["Position", "UV0", "Color"],
-  "uniforms": [
-    {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0]},
-    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0]},
-    {"name":"uTime","type":"float","count":1,"values":[0.0]},
-    {"name":"uShape","type":"int","count":1,"values":[0]},
-    {"name":"uDensity","type":"float","count":1,"values":[1.0]},
-    {"name":"uDetail","type":"float","count":1,"values":[1.0]},
-    {"name":"uWind","type":"float","count":1,"values":[1.0]},
-    {"name":"uColor","type":"float4","count":4,"values":[0.72,0.75,0.80,1.0]}
-  ]
+ "vertex":"hyperstorm:storm_volume","fragment":"hyperstorm:storm_volume","samplers":[],
+ "attributes":["Position","UV0","Color"],
+ "uniforms":[
+  {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+  {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+  {"name":"uTime","type":"float","count":1,"values":[0]},
+  {"name":"uShape","type":"int","count":1,"values":[0]},
+  {"name":"uDensity","type":"float","count":1,"values":[1]},
+  {"name":"uDetail","type":"float","count":1,"values":[1]},
+  {"name":"uWind","type":"float","count":1,"values":[1]},
+  {"name":"uColor","type":"float4","count":4,"values":[.72,.75,.8,1]},
+  {"name":"uCamera","type":"float3","count":3,"values":[0,0,0]},
+  {"name":"uCenter","type":"float3","count":3,"values":[0,0,0]},
+  {"name":"uHalfSize","type":"float3","count":3,"values":[1,1,1]}
+ ]
 }
