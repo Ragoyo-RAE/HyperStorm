@@ -78,6 +78,10 @@ public final class ClientStormState {
         windX = 1.0f;
         windZ = windSpeedMph = pressureDropHpa = 0.0f;
         efScale = 2;
+        lifecyclePhase = 0;
+        lifecycleProgress = 0.0f;
+        mesocycloneRotation = 0.0f;
+        tornadoPotential = 0.0f;
         positionBlend = 1.0f;
         ticks = 0L;
         WET_CELLS.clear();

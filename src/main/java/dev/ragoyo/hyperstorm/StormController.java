@@ -106,6 +106,7 @@ public final class StormController {
         windX = Math.cos(stormHeading);
         windZ = Math.sin(stormHeading);
         stormActive = true;
+        lifecycle.start(ticks);
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal(
             "[HyperStorm] Supercell started; it will drift with its own wind field."
@@ -179,6 +180,16 @@ public final class StormController {
 
         if (stormActive && stormWorld != null) {
             advanceStorm();
+            if (lifecycle.tick(ticks, tornadoActive)) {
+                stormActive = false;
+                stormWorld = null;
+                if (tornadoActive) {
+                    tornadoActive = false;
+                    tornadoWorld = null;
+                    discardDebris();
+                    StructuralDamageSimulator.clear();
+                }
+            }
         }
         if (tornadoActive && tornadoWorld != null) {
             advanceTornado();
@@ -458,7 +469,8 @@ public final class StormController {
                 (float) playerWindX, (float) playerWindZ,
                 playerTornado ? EF_WIND_MPH[tornadoEf] : (playerStorm ? 65.0f : 0.0f),
                 playerTornado ? EF_PRESSURE_HPA[tornadoEf] : (playerStorm ? 4.0f : 0.0f),
-                tornadoEf, ticks
+                tornadoEf, ticks, lifecycle.phase().ordinal(), lifecycle.progress(),
+                lifecycle.mesocycloneRotation(), lifecycle.tornadoPotential()
             ));
         }
     }
@@ -486,6 +498,7 @@ public final class StormController {
         tornadoEf = 2;
         damagedBlocks = 0;
         ticks = 0;
+        lifecycle.start(0L);
         sync(server);
     }
 }
