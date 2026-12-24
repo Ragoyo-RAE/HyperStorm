@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -26,11 +28,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y glslang-tools
+      - name: Validate shader metadata contract
+        run: python scripts/validate_shaders.py
       - name: Validate shader resources
         run: |
           python -m json.tool src/main/resources/assets/hyperstorm/shaders/core/storm_volume.json > /dev/null
           glslangValidator -S vert src/main/resources/assets/hyperstorm/shaders/core/storm_volume.vsh
           glslangValidator -S frag src/main/resources/assets/hyperstorm/shaders/core/storm_volume.fsh
+      - name: Check commit whitespace
+        run: git diff --check HEAD^ HEAD
       - name: Build mod
         run: gradle build
       - name: Upload mod JAR
