@@ -15,8 +15,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Draws camera-facing volume bounds. The fragment shader ray-marches a 3D
- * density field inside each bound; these are not surface meshes or particles.
+ * Submits bounded volume rays to HyperStorm's fragment shader.
+ * The fragment shader reconstructs a local 3D sample volume per pixel.
  */
 public final class StormVisualRenderer {
     private StormVisualRenderer() {}
@@ -35,10 +35,10 @@ public final class StormVisualRenderer {
         Vector3f up = context.camera().getRotation()
             .transform(new Vector3f(0.0f, 1.0f, 0.0f));
 
-        Vec3d stormCenter = camera.add(forward.x * 46.0, forward.y * 46.0 + 24.0,
-            forward.z * 46.0);
-        Vec3d tornadoCenter = camera.add(forward.x * 44.0, -2.0,
-            forward.z * 44.0);
+        Vec3d stormCenter = camera.add(forward.x * 52.0, forward.y * 52.0 + 27.0,
+            forward.z * 52.0);
+        Vec3d tornadoCenter = camera.add(forward.x * 48.0, -3.0,
+            forward.z * 48.0);
 
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
@@ -47,13 +47,11 @@ public final class StormVisualRenderer {
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
 
-        drawVolume(shader, matrices, stormCenter, right, up, 58.0f, 31.0f,
-            (float) context.world().getTime(), 0, 0.88f,
-            0.48f, 0.53f, 0.61f, 0.94f);
-
-        drawVolume(shader, matrices, tornadoCenter, right, up, 20.0f, 50.0f,
-            (float) context.world().getTime(), 1, 1.18f,
-            0.43f, 0.46f, 0.51f, 0.92f);
+        float time = (float) context.world().getTime();
+        drawVolume(shader, matrices, stormCenter, right, up, 72.0f, 43.0f,
+            time, 0, 0.94f, 1.0f, 0.42f, 0.47f, 0.54f, 0.96f);
+        drawVolume(shader, matrices, tornadoCenter, right, up, 19.0f, 57.0f,
+            time, 1, 1.24f, 1.35f, 0.55f, 0.57f, 0.61f, 0.96f);
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -64,18 +62,19 @@ public final class StormVisualRenderer {
     private static void drawVolume(ShaderProgram shader, MatrixStack matrices,
                                    Vec3d center, Vector3f right, Vector3f up,
                                    float width, float height, float time, int shape,
-                                   float density, float red, float green, float blue,
-                                   float alpha) {
+                                   float density, float detail, float red, float green,
+                                   float blue, float alpha) {
         setFloat(shader, "uTime", time);
         setInt(shader, "uShape", shape);
         setFloat(shader, "uDensity", density);
+        setFloat(shader, "uDetail", detail);
+        setFloat(shader, "uWind", shape == 1 ? 1.0f : 0.62f);
         setVec4(shader, "uColor", red, green, blue, alpha);
 
         float halfWidth = width * 0.5f;
         float halfHeight = height * 0.5f;
         Vec3d horizontal = new Vec3d(right.x * halfWidth, right.y * halfWidth, right.z * halfWidth);
         Vec3d vertical = new Vec3d(up.x * halfHeight, up.y * halfHeight, up.z * halfHeight);
-
         Vec3d bottomLeft = center.subtract(horizontal).subtract(vertical);
         Vec3d bottomRight = center.add(horizontal).subtract(vertical);
         Vec3d topRight = center.add(horizontal).add(vertical);
@@ -88,7 +87,6 @@ public final class StormVisualRenderer {
         vertex(buffer, positionMatrix, bottomRight, 1.0f, 1.0f);
         vertex(buffer, positionMatrix, topRight, 1.0f, 0.0f);
         vertex(buffer, positionMatrix, topLeft, 0.0f, 0.0f);
-
         RenderSystem.setShader(() -> shader);
         BufferRenderer.drawWithGlobalProgram(buffer.end());
     }
@@ -96,8 +94,7 @@ public final class StormVisualRenderer {
     private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3d pos,
                                float u, float v) {
         buffer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
-            .texture(u, v)
-            .color(255, 255, 255, 255);
+            .texture(u, v).color(255, 255, 255, 255);
     }
 
     private static void setFloat(ShaderProgram shader, String name, float value) {
