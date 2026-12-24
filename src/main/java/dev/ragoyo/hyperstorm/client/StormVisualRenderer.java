@@ -27,15 +27,11 @@ public final class StormVisualRenderer {
         if (matrices == null || consumers == null) return;
 
         Vec3d camera = context.camera().getPos();
-        Vec3d focus = context.camera().getPos().add(
-            context.camera().getRotation().getAxisX().x * 0.0,
-            0.0,
-            0.0
-        );
         // A large rotating supercell volume is staged above and ahead of the viewer.
-        Vec3d forward = context.camera().getRotation().transform(new org.joml.Vector3f(0, 0, -1));
-        double cx = focus.x + forward.x * 42.0;
-        double cz = focus.z + forward.z * 42.0;
+        org.joml.Vector3f forward = context.camera().getRotation()
+            .transform(new org.joml.Vector3f(0.0f, 0.0f, -1.0f));
+        double cx = camera.x + forward.x * 42.0;
+        double cz = camera.z + forward.z * 42.0;
         double groundY = context.camera().getPos().y - 8.0;
 
         matrices.push();
