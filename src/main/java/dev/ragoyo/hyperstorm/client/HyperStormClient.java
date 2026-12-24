@@ -15,8 +15,14 @@ public final class HyperStormClient implements ClientModInitializer {
             StormStatePayload.ID,
             (payload, context) -> ClientStormState.apply(payload)
         );
-        ClientTickEvents.END_CLIENT_TICK.register(client -> ClientStormState.tick());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientStormState.reset());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            ClientStormState.tick();
+            StormAudioController.tick(client);
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ClientStormState.reset();
+            StormAudioController.reset();
+        });
         WorldRenderEvents.AFTER_ENTITIES.register(StormVisualRenderer::render);
     }
 }

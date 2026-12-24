@@ -24,20 +24,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Install GLSL validator
+      - name: Install shader and audio validators
         run: |
           sudo apt-get update
-          sudo apt-get install -y glslang-tools
+          sudo apt-get install -y glslang-tools ffmpeg
       - name: Validate shader metadata contract
         run: python scripts/validate_shaders.py
       - name: Validate shader resources
         run: |
           python -m json.tool src/main/resources/assets/hyperstorm/shaders/core/storm_volume.json > /dev/null
+          python -m json.tool src/main/resources/assets/hyperstorm/sounds.json > /dev/null
           glslangValidator -S vert src/main/resources/assets/hyperstorm/shaders/core/storm_volume.vsh
           glslangValidator -S frag src/main/resources/assets/hyperstorm/shaders/core/storm_volume.fsh
       - name: Check commit whitespace
         run: git diff --check HEAD^ HEAD
-      - name: Build mod
+      - name: Build mod and generate audio
         run: gradle build
       - name: Verify distributable mod JAR
         id: package
@@ -54,12 +55,16 @@ jobs:
           test -s "$mod_jar"
           jar tf "$mod_jar" | grep -qx 'fabric.mod.json'
           jar tf "$mod_jar" | grep -qx 'assets/hyperstorm/shaders/core/storm_volume.fsh'
+          for sound in storm_wind heavy_rain tornado_roar distant_thunder thunder_crack warning_siren; do
+            jar tf "$mod_jar" | grep -qx "assets/hyperstorm/sounds/$sound.ogg"
+          done
+          jar tf "$mod_jar" | grep -qx 'assets/hyperstorm/sounds.json'
 
           mkdir -p build/distributions
           sha256sum "$mod_jar" > build/distributions/SHA256SUMS
           echo "jar_path=$mod_jar" >> "$GITHUB_OUTPUT"
           echo "jar_name=$(basename "$mod_jar")" >> "$GITHUB_OUTPUT"
-          echo "Verified distributable: $(basename "$mod_jar")"
+          echo "Verified distributable and all six OGG audio assets: $(basename "$mod_jar")"
       - name: Upload mod JAR and checksum
         uses: actions/upload-artifact@v4
         with:

@@ -21,6 +21,23 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+def generatedStormAudioDir = layout.buildDirectory.dir('generated/storm-audio')
+def pythonExecutable = System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3'
+
+sourceSets {
+    main {
+        resources.srcDir(generatedStormAudioDir)
+    }
+}
+
+tasks.register('generateStormAudio', Exec) {
+    inputs.file('scripts/generate_storm_audio.py')
+    outputs.dir(generatedStormAudioDir)
+    commandLine pythonExecutable, 'scripts/generate_storm_audio.py', generatedStormAudioDir.get().asFile.absolutePath
+}
+
+processResources.dependsOn tasks.named('generateStormAudio')
+
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {

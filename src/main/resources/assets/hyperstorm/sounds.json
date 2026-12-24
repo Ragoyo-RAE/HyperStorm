@@ -1,1 +1,54 @@
-{"tornado_siren":{"sounds":[{"name":"minecraft:block.beacon.activate","type":"event"}]}}
+{
+  "tornado_siren": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:warning_siren",
+        "stream": true
+      }
+    ]
+  },
+  "storm_wind": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:storm_wind",
+        "stream": true
+      }
+    ]
+  },
+  "heavy_rain": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:heavy_rain",
+        "stream": true
+      }
+    ]
+  },
+  "distant_thunder": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:distant_thunder"
+      }
+    ]
+  },
+  "thunder_crack": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:thunder_crack"
+      }
+    ]
+  },
+  "tornado_roar": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "hyperstorm:tornado_roar",
+        "stream": true
+      }
+    ]
+  }
+}

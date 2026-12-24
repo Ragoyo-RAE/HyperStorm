@@ -24,11 +24,9 @@ public final class TornadoSirenBlock extends Block {
     public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
         float signal = StormController.warningSignal(world, pos);
         if (signal > 0.0f) {
-            // Alternate pitch on each cycle to create a rising/falling alarm cadence.
-            float pitch = ((world.getTime() / 48L) & 1L) == 0L ? 0.78f : 1.18f;
             world.playSound(null, pos, HyperStorm.TORNADO_SIREN_SOUND,
-                SoundCategory.BLOCKS, 4.0f, pitch);
-            world.scheduleBlockTick(pos, this, 48);
+                SoundCategory.WEATHER, 3.0f, 1.0f);
+            world.scheduleBlockTick(pos, this, 160);
         } else {
             world.scheduleBlockTick(pos, this, 20);
         }
