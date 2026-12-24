@@ -24,6 +24,7 @@ import net.minecraft.world.Heightmap;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Server-authoritative storm motion, network state and orbiting rendered debris.
@@ -49,6 +50,19 @@ public final class StormController {
     private static double tornadoWindZ = 0.0;
     private static final double STORM_DRIFT = 0.014;
     private static final double TORNADO_DRIFT = 0.038;
+
+    // Server-only random-walk navigation. Heading targets change at irregular
+    // intervals, while bounded turning keeps the track continuous rather than
+    // teleporting or making sharp, frame-to-frame direction changes.
+    private static final Random motionRandom = new Random();
+    private static double stormHeading;
+    private static double stormTargetHeading;
+    private static double stormSpeed = 1.0;
+    private static long stormNextTurn;
+    private static double tornadoHeading;
+    private static double tornadoTargetHeading;
+    private static double tornadoSpeed = 1.0;
+    private static long tornadoNextTurn;
 
     private static final List<Debris> debris = new ArrayList<>();
 
@@ -85,9 +99,12 @@ public final class StormController {
     private static int startStorm(ServerCommandSource source) {
         stormWorld = source.getWorld();
         stormCenter = source.getPosition();
-        double heading = (ticks * 0.017453292519943295 + 1.137) % (Math.PI * 2.0);
-        windX = Math.cos(heading);
-        windZ = Math.sin(heading);
+        stormHeading = Math.atan2(windZ, windX);
+        stormTargetHeading = stormHeading + randomBetween(-Math.PI, Math.PI);
+        stormSpeed = 0.82 + motionRandom.nextDouble() * 0.36;
+        stormNextTurn = ticks + 60 + motionRandom.nextInt(100);
+        windX = Math.cos(stormHeading);
+        windZ = Math.sin(stormHeading);
         stormActive = true;
         sync(source.getServer());
         source.sendFeedback(() -> Text.literal(
@@ -108,8 +125,14 @@ public final class StormController {
         if (tornadoActive) discardDebris();
         tornadoWorld = source.getWorld();
         tornadoCenter = source.getPosition();
-        tornadoWindX = stormActive && stormWorld == tornadoWorld ? windX : Math.cos(ticks * 0.013 + 0.73);
-        tornadoWindZ = stormActive && stormWorld == tornadoWorld ? windZ : Math.sin(ticks * 0.013 + 0.73);
+        tornadoHeading = Math.atan2(tornadoWindZ, tornadoWindX);
+        tornadoTargetHeading = stormActive && stormWorld == tornadoWorld
+            ? tornadoHeading + randomBetween(-0.75, 0.75)
+            : tornadoHeading + randomBetween(-Math.PI, Math.PI);
+        tornadoSpeed = 0.78 + motionRandom.nextDouble() * 0.48;
+        tornadoNextTurn = ticks + 70 + motionRandom.nextInt(110);
+        tornadoWindX = Math.cos(tornadoHeading);
+        tornadoWindZ = Math.sin(tornadoHeading);
         tornadoActive = true;
         damagedBlocks = 0;
         sync(source.getServer());
@@ -167,21 +190,44 @@ public final class StormController {
     }
 
     private static void advanceStorm() {
-        // Very slow heading drift gives the storm a gently curving track rather than
-        // moving as a perfectly straight, artificial box.
-        double heading = Math.atan2(windZ, windX) + Math.sin(ticks * 0.0017) * 0.00055;
-        windX = Math.cos(heading);
-        windZ = Math.sin(heading);
-        stormCenter = stormCenter.add(windX * STORM_DRIFT, 0.0, windZ * STORM_DRIFT);
+        // Pick a new destination heading and pace at irregular intervals. The
+        // storm wanders over time, with smooth steering and modest speed variation.
+        if (ticks >= stormNextTurn) {
+            stormTargetHeading = stormHeading + randomBetween(-1.05, 1.05);
+            stormSpeed = 0.72 + motionRandom.nextDouble() * 0.56;
+            stormNextTurn = ticks + 90 + motionRandom.nextInt(190);
+        }
+        stormHeading = approachAngle(stormHeading, stormTargetHeading, 0.0038);
+        windX = Math.cos(stormHeading);
+        windZ = Math.sin(stormHeading);
+        double gentleMeander = Math.sin(ticks * 0.0031) * 0.0018;
+        stormCenter = stormCenter.add(
+            windX * STORM_DRIFT * stormSpeed - windZ * gentleMeander,
+            0.0,
+            windZ * STORM_DRIFT * stormSpeed + windX * gentleMeander
+        );
     }
 
     private static void advanceTornado() {
-        double directionX = stormActive && stormWorld == tornadoWorld ? windX : tornadoWindX;
-        double directionZ = stormActive && stormWorld == tornadoWorld ? windZ : tornadoWindZ;
+        boolean followsSupercell = stormActive && stormWorld == tornadoWorld;
+        if (ticks >= tornadoNextTurn) {
+            // When a supercell exists, the tornado generally travels with it but
+            // can deviate and recurve. Without one, it follows its own random track.
+            double baseHeading = followsSupercell ? Math.atan2(windZ, windX) : tornadoHeading;
+            double spread = followsSupercell ? 1.05 : 1.45;
+            tornadoTargetHeading = baseHeading + randomBetween(-spread, spread);
+            tornadoSpeed = 0.68 + motionRandom.nextDouble() * 0.68;
+            tornadoNextTurn = ticks + 65 + motionRandom.nextInt(145);
+        }
+        double maxTurn = 0.010 + tornadoEf * 0.0012;
+        tornadoHeading = approachAngle(tornadoHeading, tornadoTargetHeading, maxTurn);
+        double directionX = Math.cos(tornadoHeading);
+        double directionZ = Math.sin(tornadoHeading);
         double crossX = -directionZ;
         double crossZ = directionX;
-        double lateralSway = Math.sin(ticks * 0.009) * (0.003 + tornadoEf * 0.0012);
-        double intensityDrift = TORNADO_DRIFT * (0.78 + tornadoEf * 0.12);
+        double lateralSway = Math.sin(ticks * 0.009 + tornadoHeading * 2.0)
+            * (0.002 + tornadoEf * 0.0010);
+        double intensityDrift = TORNADO_DRIFT * (0.78 + tornadoEf * 0.12) * tornadoSpeed;
         tornadoCenter = tornadoCenter.add(
             directionX * intensityDrift + crossX * lateralSway,
             0.0,
@@ -189,6 +235,15 @@ public final class StormController {
         );
         tornadoWindX = directionX;
         tornadoWindZ = directionZ;
+    }
+
+    private static double randomBetween(double minimum, double maximum) {
+        return minimum + motionRandom.nextDouble() * (maximum - minimum);
+    }
+
+    private static double approachAngle(double current, double target, double maxStep) {
+        double difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+        return current + Math.max(-maxStep, Math.min(maxStep, difference));
     }
 
     private static void applyTornadoDamage() {
@@ -415,6 +470,14 @@ public final class StormController {
         windZ = 0.0;
         tornadoWindX = 1.0;
         tornadoWindZ = 0.0;
+        stormHeading = 0.0;
+        stormTargetHeading = 0.0;
+        stormSpeed = 1.0;
+        stormNextTurn = 0;
+        tornadoHeading = 0.0;
+        tornadoTargetHeading = 0.0;
+        tornadoSpeed = 1.0;
+        tornadoNextTurn = 0;
         tornadoEf = 2;
         damagedBlocks = 0;
         ticks = 0;

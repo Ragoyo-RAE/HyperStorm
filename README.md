@@ -15,7 +15,8 @@ All commands require permission level 2 (operator/cheats enabled).
 
 ## Implemented systems
 
-- Server-authoritative moving supercell and tornado tracks, synchronized to clients at 10 Hz.
+- Server-authoritative, randomized storm and tornado tracks, synchronized to clients at 10 Hz. Both systems choose new headings and travel speeds at irregular intervals, steer smoothly between targets, and meander rather than following a fixed scripted line.
+- Tornadoes can recurve and wander independently; when a supercell is active in the same world, the tornado generally follows its broad direction while taking randomized deviations. EF intensity affects forward drift and turning response.
 - Tornado drift, lateral sway and debris orbit rate respond to selected EF intensity.
 - EF0–EF5 presets provide representative wind estimates and pressure-deficit values. These are gameplay parameters, not live meteorological measurements.
 - Pressure deficit feeds the rendered funnel profile and convective cloud forcing.
