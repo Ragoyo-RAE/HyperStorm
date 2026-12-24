@@ -37,6 +37,10 @@ tasks.register('generateStormAudio', Exec) {
 }
 
 processResources.dependsOn tasks.named('generateStormAudio')
+// The generated OGG resources are also part of the sources archive input tree.
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('generateStormAudio')
+}
 
 processResources {
     inputs.property 'version', project.version
