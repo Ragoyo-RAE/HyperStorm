@@ -2,13 +2,19 @@ package dev.ragoyo.hyperstorm;
 
 import com.mojang.brigadier.Command;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 
+/**
+ * Server-side storm state and commands.
+ *
+ * Rendering is deliberately not performed here. HyperStorm visuals must be
+ * produced by its own client renderer (custom geometry/materials/shaders),
+ * never by vanilla weather or vanilla particle effects.
+ */
 public final class StormController {
     private static boolean stormActive;
     private static boolean tornadoActive;
@@ -48,14 +54,14 @@ public final class StormController {
         tornadoWorld = source.getWorld();
         tornadoCenter = source.getPosition();
         tornadoActive = true;
-        source.sendFeedback(() -> Text.literal("[HyperStorm] Tornado visual started at your current position."), true);
+        source.sendFeedback(() -> Text.literal("[HyperStorm] Tornado simulation started. Custom rendering is handled client-side."), true);
         return Command.SINGLE_SUCCESS;
     }
 
     private static int stopTornado(ServerCommandSource source) {
         tornadoActive = false;
         tornadoWorld = null;
-        source.sendFeedback(() -> Text.literal("[HyperStorm] Tornado visual stopped."), true);
+        source.sendFeedback(() -> Text.literal("[HyperStorm] Tornado simulation stopped."), true);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -66,33 +72,27 @@ public final class StormController {
         return Command.SINGLE_SUCCESS;
     }
 
+    /** Advances simulation state only. No vanilla particles or weather visuals. */
     public static void tick(MinecraftServer server) {
         ticks++;
-        if (stormActive && ticks % 8 == 0) {
-            for (ServerWorld world : server.getWorlds()) {
-                world.getPlayers().forEach(player -> {
-                    double x = player.getX();
-                    double y = player.getY() + 12.0;
-                    double z = player.getZ();
-                    world.spawnParticles(ParticleTypes.CLOUD, x, y, z, 5, 9.0, 2.0, 9.0, 0.015);
-                    world.spawnParticles(ParticleTypes.SMOKE, x, y + 2.0, z, 2, 7.0, 1.0, 7.0, 0.005);
-                });
-            }
-        }
-        if (tornadoActive && tornadoWorld != null && ticks % 2 == 0) {
-            double baseY = tornadoCenter.y;
-            for (int i = 0; i < 18; i++) {
-                double height = (i / 18.0) * 24.0;
-                double radius = 1.2 + (height / 24.0) * 5.0;
-                double angle = (ticks * 0.22) + (i * 0.72);
-                double x = tornadoCenter.x + Math.cos(angle) * radius;
-                double z = tornadoCenter.z + Math.sin(angle) * radius;
-                tornadoWorld.spawnParticles(ParticleTypes.CLOUD, x, baseY + height, z, 2, 0.25, 0.35, 0.25, 0.02);
-                if (i % 3 == 0) {
-                    tornadoWorld.spawnParticles(ParticleTypes.LARGE_SMOKE, x, baseY + height, z, 1, 0.15, 0.2, 0.15, 0.01);
-                }
-            }
-        }
+        // Future storm dynamics (cell motion, rotation, intensity and lifecycle)
+        // are advanced here and replicated to the custom client renderer.
+    }
+
+    public static boolean isStormActive() {
+        return stormActive;
+    }
+
+    public static boolean isTornadoActive() {
+        return tornadoActive;
+    }
+
+    public static Vec3d getTornadoCenter() {
+        return tornadoCenter;
+    }
+
+    public static long getTicks() {
+        return ticks;
     }
 
     public static void reset() {
