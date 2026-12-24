@@ -106,14 +106,14 @@ float tornadoDensity(vec3 p) {
     float angle = atan(p.z, p.x);
     float radius = length(p.xz);
 
-    float rotation = angle * 2.7 - h * 22.0 + uTime * 0.034 * uWind;
+    float rotation = angle * 2.7 - h * 22.0 + uTime * 0.0045 * uWind;
     vec3 spiralCoord = vec3(cos(rotation) * 2.7, h * 9.0,
                             sin(rotation) * 2.7);
     float turbulent = fbm(spiralCoord + vec3(uTime * 0.003, 0.0, 0.0));
     float fineTurbulence = noise3(spiralCoord * 3.4 - vec3(0.0, uTime * 0.008, 0.0));
     float radiusWobble = (turbulent - 0.48) * 0.115
                        + (fineTurbulence - 0.5) * 0.035;
-    float radiusBand = 1.0 + 0.10 * sin(angle * 8.0 + h * 31.0 - uTime * 0.045);
+    float radiusBand = 1.0 + 0.10 * sin(angle * 8.0 + h * 31.0 - uTime * 0.006);
     float outerRadius = tornadoProfile(h) * radiusBand + radiusWobble;
     float innerRadius = max(0.015, outerRadius * (0.18 + 0.08 * turbulent));
 
@@ -138,8 +138,51 @@ float tornadoDensity(vec3 p) {
                  * verticalFade * uDetail, 0.0, 1.0);
 }
 
+float rainWallDensity(vec3 p) {
+    // Narrow, vertically stretched precipitation shafts with wind-sheared edges.
+    float shear = p.x + 0.22 * sin(p.y * 4.2 + uTime * 0.003 * uWind);
+    float curtain = exp(-pow(shear * 2.7, 2.0));
+    float bands = 0.58 + 0.42 * fbm(vec3(p.x * 8.0, p.y * 2.8,
+                                         p.z * 4.0 + uTime * 0.004));
+    float streaks = noise3(vec3(p.x * 24.0, p.y * 5.0,
+                                 p.z * 13.0 + uTime * 0.008));
+    float vertical = smoothstep(-0.98, -0.72, p.y)
+                   * (1.0 - smoothstep(0.72, 0.98, p.y));
+    float depth = 1.0 - smoothstep(0.35, 1.0, abs(p.z));
+    return clamp(curtain * bands * smoothstep(0.28, 0.72, streaks)
+                 * vertical * depth * 0.78, 0.0, 1.0);
+}
+
+float debrisDensity(vec3 p) {
+    // Dust/spray cloud surrounding the circulation near ground level.
+    float radius = length(p.xz);
+    float orbitAngle = atan(p.z, p.x);
+    float slowOrbit = orbitAngle - uTime * 0.0045 * uWind;
+    float radialBand = exp(-pow((radius - (0.48 + 0.08 *
+                           sin(slowOrbit * 5.0 + uTime * 0.001))) * 3.2, 2.0));
+    float dust = fbm(vec3(p.x * 5.0, p.y * 3.2,
+                          p.z * 5.0) + vec3(uTime * 0.002, 0.0,
+                                            -uTime * 0.0025));
+    float lowCloud = exp(-pow((p.y + 0.12) * 2.0, 2.0));
+    float fragments = noise3(floor(p * vec3(15.0, 10.0, 15.0)) * 0.73);
+    float chunkyDebris = smoothstep(0.66, 0.88, fragments)
+                       * radialBand * lowCloud;
+    float raggedDust = smoothstep(0.34, 0.66, dust)
+                     * radialBand * lowCloud * 0.72;
+    // Thin, irregular vertical streaks evoke uprooted vegetation in the debris veil.
+    float treeLike = smoothstep(0.72, 0.94,
+        noise3(vec3(floor(p.x * 19.0), p.y * 3.0,
+                    floor(p.z * 19.0)) + vec3(0.0, uTime * 0.001, 0.0)))
+        * exp(-pow((radius - 0.58) * 5.0, 2.0))
+        * (1.0 - smoothstep(0.35, 0.92, abs(p.y)));
+    return clamp(max(raggedDust, chunkyDebris * 0.82) + treeLike * 0.28, 0.0, 1.0);
+}
+
 float fieldDensity(vec3 p) {
-    return uShape == 1 ? tornadoDensity(p) : cloudDensity(p);
+    if (uShape == 1) return tornadoDensity(p);
+    if (uShape == 2) return rainWallDensity(p);
+    if (uShape == 3) return debrisDensity(p);
+    return cloudDensity(p);
 }
 
 vec3 estimateNormal(vec3 p, float centerDensity) {
@@ -172,12 +215,12 @@ void main() {
             float rim = pow(1.0 - abs(dot(normal, -rayDirection)), 2.0);
             float heightLight = clamp(p.y * 0.42 + 0.62, 0.18, 1.0);
             float selfShadow = 0.78 + 0.22 * diffuse;
-            float silverLining = rim * (uShape == 0 ? 0.30 : 0.10);
-            float shade = (0.42 + diffuse * 0.30) * heightLight * selfShadow
+            float silverLining = rim * (uShape == 0 ? 0.30 : (uShape == 1 ? 0.10 : 0.03));
+            float shade = (uShape == 2 ? 0.62 : (uShape == 3 ? 0.34 : 0.42)) + diffuse * 0.30;\n            shade *= heightLight * selfShadow
                         + silverLining;
             vec3 sampleLight = uColor.rgb * shade;
 
-            float extinction = uShape == 1 ? 3.8 : 2.35;
+            float extinction = uShape == 1 ? 3.8 : (uShape == 2 ? 1.15 : (uShape == 3 ? 2.8 : 2.35));
             float opacity = 1.0 - exp(-density * stepLength * extinction);
             radiance += transmittance * opacity * sampleLight;
             transmittance *= 1.0 - opacity;

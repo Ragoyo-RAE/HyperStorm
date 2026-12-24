@@ -48,10 +48,26 @@ public final class StormVisualRenderer {
         RenderSystem.depthMask(false);
 
         float time = (float) context.world().getTime();
-        drawVolume(shader, matrices, stormCenter, right, up, 72.0f, 43.0f,
-            time, 0, 0.94f, 1.0f, 0.42f, 0.47f, 0.54f, 0.96f);
-        drawVolume(shader, matrices, tornadoCenter, right, up, 19.0f, 57.0f,
-            time, 1, 1.24f, 1.35f, 0.55f, 0.57f, 0.61f, 0.96f);
+        // Main supercell: the visible cloud body is ray-marched from a continuous
+        // 3D density field in the fragment shader, not assembled from cloud meshes.
+        drawVolume(shader, matrices, stormCenter, right, up, 96.0f, 54.0f,
+            time, 0, 1.02f, 1.0f, 0.43f, 0.47f, 0.54f, 0.98f);
+
+        // Two broad precipitation curtains hang from the storm base.
+        Vec3d rainLeft = stormCenter.add(-34.0, -29.0, 3.0);
+        Vec3d rainRight = stormCenter.add(35.0, -29.0, -5.0);
+        drawVolume(shader, matrices, rainLeft, right, up, 37.0f, 52.0f,
+            time, 2, 1.12f, 1.0f, 0.39f, 0.43f, 0.49f, 0.70f);
+        drawVolume(shader, matrices, rainRight, right, up, 42.0f, 56.0f,
+            time, 2, 1.18f, 1.0f, 0.37f, 0.41f, 0.48f, 0.74f);
+
+        // Funnel rotation is deliberately slow; a separate ground-level volume
+        // supplies the rotating debris cloud and fragments around its base.
+        drawVolume(shader, matrices, tornadoCenter, right, up, 22.0f, 61.0f,
+            time, 1, 1.20f, 1.35f, 0.55f, 0.57f, 0.61f, 0.97f);
+        Vec3d debrisCenter = tornadoCenter.add(0.0, -24.0, 0.0);
+        drawVolume(shader, matrices, debrisCenter, right, up, 35.0f, 24.0f,
+            time, 3, 1.28f, 1.2f, 0.37f, 0.35f, 0.32f, 0.90f);
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
