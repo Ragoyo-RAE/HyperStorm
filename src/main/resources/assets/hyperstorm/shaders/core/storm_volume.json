@@ -107,6 +107,14 @@
       ]
     },
     {
+      "name": "uPressureDrop",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "uColor",
       "type": "float4",
       "count": 4,

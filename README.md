@@ -1,43 +1,37 @@
 # HyperStorm
 
-HyperStorm is a custom weather simulation mod for **Minecraft 1.21.1**, **Fabric**, and **Java 21**.
-
-The project is under active development. Its current rendering milestone uses a world-oriented volume proxy and a GLSL ray marcher for procedural supercell clouds, precipitation curtains, a rotating tornado funnel, and a separate debris-cloud field. Storm state is authoritative on the server and synchronized to clients.
+HyperStorm is a custom weather simulation mod for **Minecraft 1.21.1**, **Fabric**, and **Java 21**. This project is under active development; this milestone is a gameplay simulation, not a physically exact atmospheric solver.
 
 ## Commands
 
 All commands require permission level 2 (operator/cheats enabled).
 
-- `/hyperstorm storm start` — start the supercell volume at your position.
+- `/hyperstorm storm start` — start the moving supercell at your position.
 - `/hyperstorm storm stop` — stop the supercell.
-- `/hyperstorm tornado start` — start the tornado volume and its orbiting block-display debris.
+- `/hyperstorm tornado start` — start a tornado using the selected EF intensity.
+- `/hyperstorm tornado intensity <0-5>` — set EF0 through EF5.
 - `/hyperstorm tornado stop` — stop the tornado and remove its display fragments.
-- `/hyperstorm status` — show active storm/tornado state and the current debris-display count.
+- `/hyperstorm status` — show state, EF category, estimated wind, pressure deficit, debris and damaged-block count.
 
-## Current implementation
+## Implemented systems
 
-- Server-to-client storm state payloads with moving world positions and a normalized horizontal wind vector, sent at 10 Hz while active.
-- Server-authoritative supercell drift with a gently curving track; tornadoes travel downwind with a small lateral sway and carry their orbiting debris along the track.
-- Client-side interpolation smooths the 10 Hz server position snapshots; wind vectors are selected per player dimension so a storm in another dimension cannot steer the tornado view.
-- Cloud advection and rain-curtain orientation driven by the synchronized wind direction rather than a hard-coded world axis.
+- Server-authoritative moving supercell and tornado tracks, synchronized to clients at 10 Hz.
+- Tornado drift, lateral sway and debris orbit rate respond to selected EF intensity.
+- EF0–EF5 presets provide representative wind estimates and pressure-deficit values. These are gameplay parameters, not live meteorological measurements.
+- Pressure deficit feeds the rendered funnel profile and convective cloud forcing.
+- Tornado damage passes sample a rotating ring around the track, inspect only already-loaded chunks, and remove exposed leaves, logs, planks, wool and glass according to intensity, height and block hardness. Broken blocks drop normal items.
+- Orbiting block-display debris changes its motion with EF intensity.
 - Procedural 3D cloud density with domain warping, multi-scale billows, updraft, overshoot and shelf structure.
-- Ray-marched rain curtains with individually resolved, wind-slanted GPU rain streaks, plus tornado/debris density fields.
-- Main-framebuffer depth sampling with inverse-projection reconstruction; volume ray marches stop at opaque terrain and entities.
-- A separate ray-marched lightning volume extends branching discharges from the cloud base to ground level.
-- Four animated GPU splash/ripple rings are positioned from the client world's loaded terrain heightmap around the supercell; they never generate chunks or alter blocks.
-- Procedural branching in-cloud lightning filaments with brief paired blue-white flashes that illuminate the cloud volume.
-- Camera-basis-aware ray reconstruction and world-space volume intersection.
-- Adaptive sample budgets per volume type and temporally/pixel-jittered ray samples.
-- Orbiting block-display fragments around the tornado base.
-- CI validation for shader metadata, GLSL compilation, and the Fabric/Gradle build.
+- Ray-marched rain curtains with individual wind-slanted GPU rain streaks, depth clipping, branching cloud-to-ground lightning and animated terrain-height splash/ripple rings.
+- CI validates shader metadata, GLSL compilation, Gradle build and runtime JAR packaging.
 
-## Not implemented yet
+## Known limitations
 
-This is not a finished realistic weather simulation. The current precipitation curtains now include individual GPU rain streaks, and now include animated terrain-height splash rings; persistent puddles and wet-terrain materials are still future work. Tornado debris displays are visual fragments and do not yet remove real terrain blocks or damage buildings. Physically based electrical/atmospheric coupling, physically based wind/pressure fields, EF-scale damage, storm lifecycle simulation beyond the current continuous drift, in-game visual/performance validation remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
+The wind and pressure values are representative EF presets, not outputs from a physically coupled atmospheric solver. Structural damage is currently a probabilistic material-based removal pass, not a progressive roof/wall stress-fracture model; it does not yet preserve a detailed damage-path record. Debris displays are visual fragments and are not extracted from the exact blocks removed. Persistent puddles, wet-terrain materials, storm lifecycle evolution, in-game visual validation and performance profiling remain future work. The procedural shader is not photogrammetric or physically exact cloud simulation.
 
 ## Build
 
-GitHub Actions builds with Java 21 and Gradle 8.11.1 on every push and pull request to `main`. Download the runtime JAR and its `SHA256SUMS` file from the Artifacts section of a successful workflow run. CI verifies the JAR contains the Fabric mod descriptor and the HyperStorm volume shader; the sources JAR is deliberately excluded from the installable artifact.
+GitHub Actions builds with Java 21 and Gradle 8.11.1 on pushes and pull requests to `main`. Download the runtime JAR and its `SHA256SUMS` file from the Artifacts section of a successful workflow run. CI verifies the mod descriptor and shader resources.
 
 For a local build, use Java 21 and Gradle 8.11.1, then run:
 

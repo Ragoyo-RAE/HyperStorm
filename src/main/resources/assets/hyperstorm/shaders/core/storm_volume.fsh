@@ -9,6 +9,7 @@ uniform int uStepCount;
 uniform float uDensity;
 uniform float uDetail;
 uniform float uWind;
+uniform float uPressureDrop;
 uniform vec2 uWindDirection;
 uniform vec2 uViewportSize;
 uniform mat4 uInverseProjection;
@@ -97,7 +98,9 @@ float cloudDensity(vec3 p) {
     float overshoot = exp(-pow((q.y - .72) * 3.5, 2.0)) * exp(-dot(q.xz, q.xz) * 2.5);
     float shelf = exp(-pow((q.y + .50) * 3.2, 2.0))
         * (1.0 - smoothstep(.62, 1.0, abs(q.x)));
-    float convective = updraft * .075 + overshoot * .055 + shelf * .065;
+    float pressureForcing = clamp(uPressureDrop / 45.0, 0.0, 1.0);
+    float convective = updraft * (.075 + pressureForcing * .018)
+        + overshoot * .055 + shelf * (.065 + pressureForcing * .012);
 
     float field = macroShape * .43 + billows * .34 + medium * .15
         + fine * .055 + wisps * .025;
@@ -107,7 +110,8 @@ float cloudDensity(vec3 p) {
 }
 
 float tornadoProfile(float height) {
-    return mix(.085, .39, pow(clamp(height, 0.0, 1.0), .78))
+    float pressureCore = clamp(uPressureDrop / 45.0, 0.0, 1.0);
+    return mix(.085, .39, pow(clamp(height, 0.0, 1.0), .78)) * (1.0 + pressureCore * .24)
         + .035 * exp(-pow((height - .30) * 8.0, 2.0))
         + .075 * exp(-pow((height - .86) * 5.0, 2.0));
 }

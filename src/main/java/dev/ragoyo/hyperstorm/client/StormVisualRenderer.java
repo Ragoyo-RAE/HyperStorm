@@ -141,7 +141,10 @@ public final class StormVisualRenderer {
         });
         set(shader, "uDensity", density);
         set(shader, "uDetail", detail);
-        set(shader, "uWind", shape == 1 ? .65f : .42f);
+        set(shader, "uWind", shape == 1
+            ? .55f + ClientStormState.efScale() * .13f
+            : .35f + Math.min(1.0f, ClientStormState.windSpeedMph() / 220.0f) * .18f);
+        set(shader, "uPressureDrop", ClientStormState.pressureDropHpa());
         set2(shader, "uWindDirection", ClientStormState.windX(), ClientStormState.windZ());
         set3(shader, "uCamera", (float) camera.x, (float) camera.y, (float) camera.z);
         set3(shader, "uCenter", (float) center.x, (float) center.y, (float) center.z);
