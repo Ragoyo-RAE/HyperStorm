@@ -53,29 +53,61 @@ float sdEllipsoid(vec3 p, vec3 radius) {
 }
 
 float cloudBaseShape(vec3 p) {
-    // Broad anvil, dense central updraft tower and several cauliflower turrets.
-    float anvil = -sdEllipsoid(p - vec3(0.02, 0.20, 0.02), vec3(0.98, 0.43, 0.76));
-    float tower = -sdEllipsoid(p - vec3(-0.08, -0.02, 0.02), vec3(0.48, 0.92, 0.48));
-    float turretA = -sdEllipsoid(p - vec3(-0.43, 0.25, 0.12), vec3(0.43, 0.47, 0.42));
-    float turretB = -sdEllipsoid(p - vec3(0.42, 0.28, -0.16), vec3(0.46, 0.50, 0.43));
-    float turretC = -sdEllipsoid(p - vec3(0.05, 0.42, 0.42), vec3(0.40, 0.38, 0.34));
-    return max(max(anvil, tower), max(turretA, max(turretB, turretC)));
+    // Main cumulonimbus body: broad anvil spreading downwind from a powerful updraft.
+    float anvil = -sdEllipsoid(p - vec3(0.02, 0.22, 0.02), vec3(1.00, 0.42, 0.78));
+
+    // Tall, buoyant updraft column and its overshooting top.
+    float updraft = -sdEllipsoid(p - vec3(-0.10, 0.02, 0.00), vec3(0.43, 0.96, 0.43));
+    float overshoot = -sdEllipsoid(p - vec3(-0.13, 0.67, 0.00), vec3(0.30, 0.34, 0.31));
+
+    // Convective turrets growing around the updraft.
+    float turretA = -sdEllipsoid(p - vec3(-0.47, 0.27, 0.13), vec3(0.40, 0.47, 0.39));
+    float turretB = -sdEllipsoid(p - vec3(0.39, 0.31, -0.18), vec3(0.43, 0.49, 0.41));
+    float turretC = -sdEllipsoid(p - vec3(0.04, 0.43, 0.43), vec3(0.37, 0.38, 0.33));
+
+    // Long, low shelf cloud on the storm's leading edge, with a curled roll-cloud lip.
+    float shelfBody = -sdEllipsoid(p - vec3(0.04, -0.48, 0.02), vec3(1.02, 0.25, 0.70));
+    float shelfRoll = -sdEllipsoid(p - vec3(0.06, -0.34, 0.47), vec3(0.91, 0.17, 0.24));
+
+    // Lower turbulent wall-cloud lowering beneath the rotating updraft.
+    float wallCloud = -sdEllipsoid(p - vec3(-0.12, -0.47, -0.04), vec3(0.43, 0.25, 0.43));
+
+    float upperBody = max(max(anvil, updraft), max(overshoot, max(turretA, max(turretB, turretC))));
+    float lowerBody = max(max(shelfBody, shelfRoll), wallCloud);
+    return max(upperBody, lowerBody);
 }
 
 float cloudDensity(vec3 p) {
     vec3 drift = vec3(uTime * 0.0017 * uWind, 0.0, -uTime * 0.0011 * uWind);
     vec3 q = p + drift;
     float shape = cloudBaseShape(q);
+
+    // Separate scales give the shelf edge broad rolls and the updraft finer cauliflower texture.
     float billows = fbm(q * 5.1 + vec3(0.0, uTime * 0.002, 0.0));
     float medium = fbm(q * 11.0 - vec3(uTime * 0.004, 0.0, 0.0));
     float fine = noise3(q * 29.0 + vec3(0.0, 0.0, uTime * 0.006));
-    float erosion = (billows - 0.48) * 0.31
-                  + (medium - 0.48) * 0.13
-                  + (fine - 0.5) * 0.045;
-    float vertical = smoothstep(-0.95, -0.48, q.y)
-                   * (1.0 - smoothstep(0.70, 1.05, q.y));
-    float d = shape * 2.2 + erosion * uDetail;
-    return clamp(smoothstep(-0.11, 0.22, d) * vertical, 0.0, 1.0);
+    float shelfScallop = fbm(vec3(q.x * 8.0, q.y * 13.0, q.z * 5.0)
+                             + vec3(-uTime * 0.003, 0.0, 0.0));
+    float erosion = (billows - 0.48) * 0.29
+                  + (medium - 0.48) * 0.14
+                  + (fine - 0.5) * 0.050
+                  + (shelfScallop - 0.5) * 0.075;
+
+    // Keep the low shelf and wall-cloud base intact while softly fading the anvil top.
+    float lowerFade = smoothstep(-1.08, -0.94, q.y);
+    float upperFade = 1.0 - smoothstep(0.82, 1.12, q.y);
+    float vertical = lowerFade * upperFade;
+
+    // Stronger vertical texture in the updraft; horizontal inflow texture along the shelf.
+    float updraftMask = exp(-dot(q.xz - vec2(-0.10, 0.0), q.xz - vec2(-0.10, 0.0)) * 2.8)
+                      * smoothstep(-0.45, 0.12, q.y);
+    float inflowMask = exp(-pow((q.y + 0.43) * 5.0, 2.0))
+                     * (1.0 - smoothstep(0.58, 1.0, abs(q.x)));
+    float convectiveDetail = (updraftMask * (billows - 0.5) * 0.16)
+                           + (inflowMask * (medium - 0.5) * 0.10);
+
+    float d = shape * 2.25 + (erosion + convectiveDetail) * uDetail;
+    return clamp(smoothstep(-0.12, 0.23, d) * vertical, 0.0, 1.0);
 }
 
 float tornadoProfile(float h) {
